@@ -503,7 +503,7 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
   <div class="g2">
     <div class="grp"><label>ចំការ (Plot)</label><input type="text" id="mx-plot" placeholder="ជ្រើស..." onclick="openPlot('mx-plot')" readonly style="cursor:pointer"></div>
     <div class="grp"><label>ម៉ាស៊ីន (Sprayer)</label>
-      <select id="mx-sprayer"><option value="">ជ្រើស...</option><option>P-Mantis</option><option>Cricket</option><option>DJIT50</option><option>DJI Rent</option></select>
+      <select id="mx-sprayer" data-sprayers="1"><option value="">ជ្រើស...</option><option>P-Mantis</option><option>Cricket</option><option>DJIT50</option><option>DJI Rent</option></select>
     </div>
   </div>
   <div class="grp"><label>Crop Type</label>
@@ -540,7 +540,7 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
       <select id="ld-by"><option value="">— ជ្រើស —</option><option>Jirayu</option><option>Thea</option><option>Vith</option><option>Ratanak</option><option>Putdim</option><option>Chanron</option></select>
     </div>
     <div class="grp"><label>ឡាន/ម៉ាស៊ីន (รถ)</label>
-      <select id="ld-truck"><option value="">— รวมทุกคัน —</option><option>P-Mantis</option><option>Cricket</option><option>DJIT50</option><option>DJI Rent</option></select>
+      <select id="ld-truck" data-sprayers="1"><option value="">— รวมทุกคัน —</option><option>P-Mantis</option><option>Cricket</option><option>DJIT50</option><option>DJI Rent</option></select>
     </div>
   </div>
   <div class="grp">
@@ -584,7 +584,7 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
       <div class="grp"><label>วันที่วางแผนพ่น</label><input type="date" id="sr-pdate"></div>
     </div>
     <div class="grp"><label>ម៉ាស៊ីនបាញ់ (Sprayer)</label>
-      <select id="sr-sprayer"><option value="">ជ្រើស...</option><option>P-Mantis</option><option>Cricket</option><option>DJIT50</option><option>DJI Rent</option></select>
+      <select id="sr-sprayer" data-sprayers="1"><option value="">ជ្រើស...</option><option>P-Mantis</option><option>Cricket</option><option>DJIT50</option><option>DJI Rent</option></select>
     </div>
     <div class="grp">
       <div class="chem-hdr"><label>ថ្នាំគីមី (สารเคมี · อัตราต่อ Ha)</label><span class="chem-count" id="sr-chem-count">1 ชนิด</span></div>
@@ -1386,6 +1386,16 @@ var CHEMS = [
 ];
 
 
+// รายชื่อเครื่องพ่น — แก้ที่นี่ที่เดียว ใช้กับ MX-01, LD-01, SR-01 และหน้าบันทึกการพ่นจริง (ตัวเลือกใน HTML เป็นค่าสำรอง และถูกเติมใหม่จากรายการนี้ตอนเปิดแอพ)
+var SPRAYERS = ['P-Mantis','Cricket','DJIT50','DJI Rent'];
+function fillSprayerSelects(){
+  document.querySelectorAll('select[data-sprayers]').forEach(function(sel){
+    var keep=sel.value, first=sel.options[0]?sel.options[0].outerHTML:'';
+    sel.innerHTML=first+SPRAYERS.map(function(n){ return '<option>'+n+'</option>'; }).join('');
+    sel.value=keep;
+  });
+}
+window.addEventListener('DOMContentLoaded', fillSprayerSelects);
 var PLOTS = ['Pivot 1','Pivot 2','Pivot 3','Pivot 4','Pivot 5/1','Pivot 5/2','Pivot 6','Pivot 7','Pivot 8','Pivot 9','Pivot 10','Pivot 11','Avocado 1','Avocado 2E','Avocado 2E-1','Avocado 2E-2','Avocado 2W2','Avocado 2W','Avocado 3Curve','Avocado 3P11','Avocado 4','Coconut 2','Coconut 3','Cashew Nut A','Cashew Nut B','Cashew Nut C','Cashew Nut D','Cashew Nut SM','Jackfruit 1','Jackfruit 2','Jackfruit 3','Mango 2','Mango 2B1','Mango 2B2','Mango 2B3','Mango 2D','Mango 2M','Mango 2Curve','Mango 2WH','Mango 3','Mango 3Tri','Mango 4','Tamarind 2','Tamarind 2N','Tamarind 2V','Tamarind 3N1','Tamarind 3N2','Tamarind 3N3','Tamarind 3N4','Tamarind 3SE','Tamarind 3SW','Tamarind 4N','Tamarind 4NP2','Tamarind 4S','Tamarind 4SD','Tamarind 4SP1'];
 
 // ═══════════════════════════════════════════════════════════
@@ -1399,7 +1409,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.49.p3+lb+cu'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.50.p3+lb+cu'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -2335,7 +2345,10 @@ function selectChem(name){
 // ═══════════════════════════════════════════════════════════
 // PLOT MODAL
 // ═══════════════════════════════════════════════════════════
-var extraPlots=[];
+// แปลงที่ผู้ใช้เพิ่มเอง: เก็บถาวรในเครื่อง (mf_extra_plots) และคงตัวพิมพ์ตามที่พิมพ์
+var EXTRA_PLOTS_KEY='mf_extra_plots';
+var extraPlots=(function(){ try{ var v=JSON.parse(localStorage.getItem(EXTRA_PLOTS_KEY)||'[]'); return Array.isArray(v)?v.filter(function(x){ return typeof x==='string'&&x.trim(); }):[]; }catch(e){ return []; } })();
+function plotEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function openPlot(targetId){
   curPlotTarget=targetId;
   document.getElementById('plot-search').value='';
@@ -2344,22 +2357,26 @@ function openPlot(targetId){
   setTimeout(function(){document.getElementById('plot-search').focus();},150);
 }
 function closePlot(){document.getElementById('plot-modal').classList.remove('on');}
-function filterPlots(){buildPlotList(document.getElementById('plot-search').value.toLowerCase().trim());}
-function buildPlotList(q){
+function filterPlots(){buildPlotList(document.getElementById('plot-search').value.trim());}
+function buildPlotList(raw){
+  raw=String(raw||'').replace(/\s+/g,' ').trim();
+  var q=raw.toLowerCase();                       // ค้นหาแบบไม่สนตัวพิมพ์ แต่ตอนเพิ่มใช้ข้อความตามที่พิมพ์
   var all=PLOTS.concat(extraPlots);
   var f=q?all.filter(function(p){return p.toLowerCase().indexOf(q)>=0;}):all;
   var html='';
   if(q&&!all.find(function(p){return p.toLowerCase()===q;})){
-    html+='<div class="pmi" style="color:var(--teal);font-weight:700" onclick="selectPlot(\''+q+'\',true)">+ Add "'+q+'"</div>';
+    html+='<div class="pmi" style="color:var(--teal);font-weight:700" data-p="'+plotEsc(raw)+'" onclick="selectPlot(this.getAttribute(\'data-p\'),true)">+ Add "'+plotEsc(raw)+'"</div>';
   }
   f.forEach(function(p){
-    var cur=document.getElementById(curPlotTarget)?document.getElementById(curPlotTarget).value==='':false;
-    html+='<div class="pmi" onclick="selectPlot(\''+p+'\')">'+p+'</div>';
+    html+='<div class="pmi" data-p="'+plotEsc(p)+'" onclick="selectPlot(this.getAttribute(\'data-p\'))">'+plotEsc(p)+'</div>';
   });
   document.getElementById('plot-list').innerHTML=html;
 }
 function selectPlot(p,isNew){
-  if(isNew) extraPlots.push(p);
+  if(isNew && !PLOTS.concat(extraPlots).some(function(x){ return x.toLowerCase()===String(p).toLowerCase(); })){
+    extraPlots.push(p);
+    try{ localStorage.setItem(EXTRA_PLOTS_KEY, JSON.stringify(extraPlots)); }catch(e){}
+  }
   if(curPlotTarget) document.getElementById(curPlotTarget).value=p;
   closePlot();
   if(curPlotTarget==='sr-plot' && typeof srPlotChanged==='function') srPlotChanged();
@@ -2896,7 +2913,7 @@ function srAct(kind,id){
       +'<div class="grp"><label>พื้นที่พ่นรวมจริง (Ha)</label><input type="number" inputmode="decimal" id="sm-farea" value="'+srE(Math.round(a0*100)/100)+'"></div></div>'
       +'<div class="grp"><label>เหตุผลที่พื้นที่ไม่ครบ (ต้องใส่ถ้าขาดเกิน 5%)</label><input type="text" id="sm-short" placeholder="เช่น น้ำท่วมขอบแปลง"></div>'
       +'<div class="g2"><div class="grp"><label>ผู้ปิดงาน</label><select id="sm-by">'+srOptions(SR_PEOPLE,'','— ជ្រើស —')+'</select></div>'
-      +'<div class="grp"><label>เครื่องพ่นที่ใช้</label><select id="sm-spr">'+srOptions(['P-Mantis','Cricket','DJIT50','DJI Rent'],r.sprayer,'ជ្រើស...')+'</select></div></div>'
+      +'<div class="grp"><label>เครื่องพ่นที่ใช้</label><select id="sm-spr">'+srOptions(SPRAYERS,r.sprayer,'ជ្រើស...')+'</select></div></div>'
       +'<div class="grp"><label>สภาพอากาศ</label><select id="sm-wx">'+srOptions(SR_WEATHER,'','— เลือก —')+'</select></div>'
       +rows+'<div class="grp"><label>หมายเหตุ</label><input type="text" id="sm-note" placeholder="..."></div>'
       +'<div class="sr-btns"><button class="sr-btn" style="background:var(--warn)" onclick="srSaveClose(\''+id+'\')">🏁 ยืนยันจบแปลง</button></div>');
@@ -4503,7 +4520,21 @@ function cuPeriods(){ var f={},c={},pl={}; cuData.events.forEach(function(e){ if
 /** แปลงที่มีการพ่นในฤดูที่เลือก: [[แปลง, จำนวนครั้ง]] */
 function cuPlotsIn(s){ var c={}; cuData.events.forEach(function(e){ if(s===CU_ALL||e.s===s) c[e.p]=(c[e.p]||0)+1; });
   return Object.keys(c).sort(function(a,b){ return a.localeCompare(b,'en',{numeric:true,sensitivity:'base'}); }).map(function(p){ return [p,c[p]]; }); }
+/** รวมชื่อที่สะกดต่างกันเฉพาะตอนแสดงผล (ไม่แก้ Sheet): P-Mantis/P-mantis, P5-1/P5/1, Soy bean/Soybean, Burn down/BurnDown …
+ *  คีย์ = ตัวพิมพ์เล็ก ตัดช่องว่าง - _ / . ( ) ; ชื่อที่ใช้แสดง = แบบที่พบบ่อยที่สุดในข้อมูล */
+function cuNormKey(v){ return String(v||'').toLowerCase().replace(/[\s\-_\/.()]+/g,''); }
+function cuNormalize(data){
+  if(!data||!data.events||data._norm) return;
+  ['p','c','m','t'].forEach(function(f){
+    var cnt={}, best={};
+    data.events.forEach(function(e){ var v=e[f]; if(!v) return; cnt[v]=(cnt[v]||0)+1; });
+    Object.keys(cnt).forEach(function(v){ var k=cuNormKey(v); if(!best[k]||cnt[v]>cnt[best[k]]) best[k]=v; });
+    data.events.forEach(function(e){ if(e[f]){ var b=best[cuNormKey(e[f])]; if(b) e[f]=b; } });
+  });
+  data._norm=1;
+}
 function cuInit(){
+  cuNormalize(cuData);
   var ps=cuPeriods(), sel=document.getElementById('cu-period');
   var allN=cuData.events.length, allP=cuPlotsIn(CU_ALL).length;
   sel.innerHTML=ps.concat([[CU_ALL,allN,allP]]).map(function(x){
