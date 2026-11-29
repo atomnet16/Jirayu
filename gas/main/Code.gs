@@ -713,7 +713,7 @@ function fixMXfromDataAN() {
 // ===================================================================
 function doGet(e) {
   var p  = e.parameter || {};
-  var cb = p.callback || 'cb';
+  var cb = String(p.callback || 'cb').replace(/[^\w$.]/g, '') || 'cb';   // กันชื่อ callback แปลกปลอม
   var action = p.action || 'getAll';
   try {
     if (action === 'getAll') {
@@ -729,6 +729,8 @@ function doGet(e) {
     if (action === 'delete') {
       var sheetName = p.sheet, id = p.id;
       if (!sheetName||!id) return jsonpErr(cb,'Missing sheet or id');
+      // ลบได้เฉพาะชีตข้อมูลของแอพใน SCHEMA (MX-01, LD-01, CR-01, ...) — กันการลบ STOCK_INIT / DELETED / ชีตอื่นจากลิงก์
+      if (!SCHEMA[sheetName]) return jsonpErr(cb,'Delete not allowed: '+sheetName);
       var sh = SS.getSheetByName(sheetName);
       if (!sh) return jsonpErr(cb,'Sheet not found: '+sheetName);
       var vals = sh.getDataRange().getValues();

@@ -1,7 +1,7 @@
 # gas/main — สำรองโค้ด Apps Script ตัวที่ใช้งานจริง (backend หลักของแอพ)
 
 - **โปรเจกต์:** "Chemical stock on real time" ที่ script.google.com
-- **Deployment ที่แอพเรียกใช้:** `SCRIPT_URL` ใน `index.html` (Version 65, 22 Nov 2026)
+- **Deployment ที่แอพเรียกใช้:** `SCRIPT_URL` ใน `index.html` (Version 66, 29 Nov 2026 — safe delete; ก่อนหน้า Version 65)
 - **ดึงมาเมื่อ:** 29 Nov 2026 ผ่าน Drive export ซึ่งได้โค้ดล่าสุดใน editor
   - ตรงกับ Version 65 ถ้าไม่มีการแก้หลัง deploy
 - **ไฟล์:**
