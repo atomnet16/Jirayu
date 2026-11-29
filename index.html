@@ -347,6 +347,7 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
     <div class="stat"><div class="stat-v" id="cnt-ld" style="color:var(--blue);font-size:34px">0</div><div class="stat-l">🚚 LD · ขึ้นรถวันนี้</div></div>
     <div class="stat"><div class="stat-v" id="cnt-mx" style="color:var(--teal);font-size:34px">0</div><div class="stat-l">លាយ MX · เบิกวันนี้</div></div>
   </div>
+  <div id="sq-pend" onclick="sqSyncNow()" style="display:none;cursor:pointer;background:rgba(176,106,0,.12);border:1px solid rgba(176,106,0,.35);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:700;margin-bottom:12px"></div>
   <div id="truck-stock"></div>
   <div class="sec">ទម្រង់ (FORM)</div>
   <div class="gforms">
@@ -1398,7 +1399,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.48.p3+lb+cu'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.49.p3+lb+cu'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -3695,6 +3696,7 @@ function lbCloudPull(cb){
       var ids={}; res.data.forEach(function(c){ if(c&&c.id) ids[c.id]=1; });
       lbRecs.forEach(function(l){ if(!ids[l.id]) lbCloudPush(l); });
       lbPersist();
+      sqAfterPull('lb', res.data, lbDeleted, lbCloudDelete);
     }
     if(cb) cb();
   });
@@ -3731,6 +3733,7 @@ function srCloudPull(cb){
       var cloudIds={}; res.data.forEach(function(c){ if(c&&c.id) cloudIds[c.id]=1; });
       srRecs.forEach(function(l){ if(!cloudIds[l.id]) srCloudPush(l); });   // ส่งขึ้นคลาวด์ถ้ายังไม่มี
       srPersist();
+      sqAfterPull('sr', res.data, srDeleted, srCloudDelete);
     }
     if(cb) cb();
   });
@@ -5160,6 +5163,7 @@ function p3CloudSync(cb){
         else if(String(c.updatedAt||'')<String(l.updatedAt||'')) p3CloudPush(l);
       });
       p3Recs.forEach(function(l){ if(!cloudIds[l.id]) p3CloudPush(l); });   // ยังไม่มีบนคลาวด์ → ส่งขึ้น
+      sqAfterPull('p3', res.data, p3Deleted, p3CloudDelete);
       // ลิงก์ Drive ของรูปที่อัปโหลดแล้ว
       var ph=res.photos||{};
       p3Recs.forEach(function(r){ (r.photos||[]).forEach(function(p){ if(ph[p.id] && p.driveUrl!==ph[p.id].url){ p.driveUrl=ph[p.id].url; p.fileId=ph[p.id].fileId; changed=true; } }); });
@@ -5212,6 +5216,65 @@ if(P3_CLOUD){
   setInterval(function(){ p3CloudSync(); },P3_SYNC_MS);
   window.addEventListener('online',function(){ setTimeout(function(){ p3CloudSync(); },1500); });
 }
+
+// ═══════════════════════════════════════════════════════════
+// SQ · คิวรอส่ง — รายการที่ยังไม่ขึ้น Sheet ต้องไม่หายเงียบ
+//  • จำว่าบน Sheet มี ID ไหนบ้าง (จากการดึงครั้งล่าสุด) → นับรายการในเครื่องที่ยังไม่ขึ้น / ยังไม่อัปเดต / ลบแล้วแต่ Sheet ยังมี
+//  • ลองส่งใหม่เองทุก 3 นาที และทันทีที่กลับมาออนไลน์ (LB/SR; P3 มีรอบของตัวเองอยู่แล้ว) — ข้ามโมดูลที่กำลังเปิดฟอร์มอยู่
+//  • ลบตอนออฟไลน์ → ส่งคำสั่งลบซ้ำเมื่อพบว่า Sheet ยังมีรายการนั้น
+//  ไม่แตะข้อมูลในเครื่อง (mf_lb / mf_sr / mf_p3 / records) — อ่านอย่างเดียว ยกเว้นส่งขึ้นคลาวด์
+// ═══════════════════════════════════════════════════════════
+var SQ_KEY='mf_sq_cloud', SQ_RETRY_MS=180000, _sqDelSent={};
+function sqLoad(){ try{ var v=JSON.parse(localStorage.getItem(SQ_KEY)||'null'); return v&&typeof v==='object'?v:{}; }catch(e){ return {}; } }
+var sqCloud=sqLoad();   // {lb:{id:updatedAt}, sr:{...}, p3:{...}}
+function sqAfterPull(mod, data, deletedList, delFn){
+  var m={}; (data||[]).forEach(function(c){ if(c&&c.id) m[c.id]=String(c.updatedAt||''); });
+  sqCloud[mod]=m;
+  try{ localStorage.setItem(SQ_KEY, JSON.stringify(sqCloud)); }catch(e){}
+  // ลบในเครื่องแล้ว แต่ Sheet ยังมี → ส่งคำสั่งลบอีกครั้ง (ครั้งละไม่เกิน 1 ต่อ ID ต่อรอบเปิดแอพ)
+  (deletedList||[]).forEach(function(id){ if(m[id]!=null && !_sqDelSent[mod+id]){ _sqDelSent[mod+id]=1; try{ delFn(id); }catch(e){} } });
+  sqRender();
+}
+function sqCountMod(mod, recs, deletedList){
+  var m=sqCloud[mod]; if(!m) return 0;            // ยังไม่เคยดึง → ยังไม่รู้สถานะ ไม่นับ
+  var n=0;
+  (recs||[]).forEach(function(r){ if(!r||!r.id) return; if(m[r.id]==null || String(r.updatedAt||'')>m[r.id]) n++; });
+  (deletedList||[]).forEach(function(id){ if(m[id]!=null) n++; });
+  return n;
+}
+function sqCounts(){
+  var c={lb:0,sr:0,p3:0,mx:0};
+  try{ c.lb=sqCountMod('lb',lbRecs,lbDeleted); }catch(e){}
+  try{ c.sr=sqCountMod('sr',srRecs,srDeleted); }catch(e){}
+  try{ c.p3=sqCountMod('p3',p3Recs,p3Deleted); }catch(e){}
+  try{ c.mx=records.filter(function(r){ return !r.cloudSynced; }).length+(pendingEdits||[]).length; }catch(e){}
+  c.total=c.lb+c.sr+c.p3+c.mx;
+  return c;
+}
+function sqRender(){
+  var el=document.getElementById('sq-pend'); if(!el) return;
+  var c=sqCounts();
+  if(!c.total){ el.style.display='none'; return; }
+  var parts=[]; if(c.mx) parts.push('MX/LD '+c.mx); if(c.lb) parts.push('LB '+c.lb); if(c.sr) parts.push('SR '+c.sr); if(c.p3) parts.push('P3 '+c.p3);
+  el.innerHTML='⏳ รอส่งขึ้น Sheet '+c.total+' รายการ <span style="font-weight:600;opacity:.85">('+parts.join(' · ')+')</span>'
+    +'<div style="font-size:11px;font-weight:600;margin-top:3px;opacity:.85">'+(navigator.onLine?'กำลังลองส่งอัตโนมัติ · แตะเพื่อส่งตอนนี้':'📴 ออฟไลน์ — เก็บไว้ในเครื่องแล้ว จะส่งเมื่อมีเน็ต')+'</div>';
+  el.style.display='block';
+}
+function sqFormOpen(id){ var f=document.getElementById(id); return !!(f && f.classList.contains('on')); }
+function sqRetry(force){
+  if(!USE_CLOUD || !navigator.onLine){ sqRender(); return; }
+  // ข้ามโมดูลที่ผู้ใช้กำลังเปิด/แก้ไข (ฟอร์มนั้นดึงข้อมูลเองตอนเปิดอยู่แล้ว) เพื่อไม่ให้รบกวนการคีย์
+  if(LB_CLOUD && !lbEditId && !sqFormOpen('fw-lb')) lbCloudPull(function(){ try{ lbUpdateBadge(); }catch(e){} sqRender(); });
+  if(SR_CLOUD && !srEditId && !sqFormOpen('fw-sr') && !sqFormOpen('fw-ev')) srCloudPull(function(){ try{ srUpdateBadges(); }catch(e){} sqRender(); });
+  if(force){ try{ p3CloudSync(); }catch(e){} try{ cloudSync(); }catch(e){} }
+  sqRender();
+}
+function sqSyncNow(){ if(!navigator.onLine){ toast('📴 ออฟไลน์ — จะส่งเมื่อมีเน็ต'); return; } toast('⏳ กำลังส่งรายการที่ค้าง…'); sqRetry(true); }
+setTimeout(function(){ sqRetry(false); }, 8000);
+setInterval(function(){ sqRetry(false); }, SQ_RETRY_MS);
+setInterval(sqRender, 15000);
+window.addEventListener('online', function(){ setTimeout(function(){ sqRetry(false); }, 3000); });
+window.addEventListener('offline', sqRender);
 
 try{ p3UpdateBadge(); }catch(e){}
 </script>
