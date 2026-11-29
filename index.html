@@ -1412,7 +1412,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.51.p3+lb+cu'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.52.p3+lb+cu'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -1836,9 +1836,16 @@ window.addEventListener('online', function() {
 // ═══════════════════════════════════════════════════════════
 // CLOUD — JSONP read, no-cors write
 // ═══════════════════════════════════════════════════════════
+// ชื่อ callback ของ JSONP ต้องไม่ซ้ำกัน: เดิมใช้ Date.now() อย่างเดียว ถ้าเรียกสองคำขอในมิลลิวินาทีเดียวกัน
+// (เช่นดึง LB กับ SR พร้อมกัน) ชื่อจะชนกัน → คำตอบของคำขอหนึ่งถูกส่งไปให้ตัวจัดการของอีกคำขอ (ข้อมูลอาจปนกัน)
+// และคำตอบที่สองเกิด error "gjp… is not defined"
+var _jsonpSeq=0;
+function jsonpName(prefix){ _jsonpSeq=(_jsonpSeq+1)%1e6; return prefix+Date.now()+'_'+_jsonpSeq; }
+// หลังใช้แล้ว/หมดเวลา: วางฟังก์ชันว่างไว้ก่อน (คำตอบที่มาช้าจะไม่ error และไม่ถูกนำไปใช้) แล้วค่อยลบทิ้ง
+function jsonpRetire(name){ window[name]=function(){}; setTimeout(function(){ try{ delete window[name]; }catch(e){} },120000); }
 function cloudJSONP(params, cb) {
   // Send any action via JSONP GET (bypasses CORS)
-  var cbName = 'gjp'+Date.now();
+  var cbName = jsonpName('gjp');
   var s = document.createElement('script');
   var done = false;
   var qs = Object.keys(params).map(function(k){
@@ -1847,7 +1854,7 @@ function cloudJSONP(params, cb) {
   var timer = setTimeout(function(){ cleanup(); if(cb) cb(null); }, JSONP_TIMEOUT);
   function cleanup() {
     if(done) return; done=true;
-    clearTimeout(timer); delete window[cbName];
+    clearTimeout(timer); jsonpRetire(cbName);
     try { document.head.removeChild(s); } catch(e) {}
   }
   window[cbName] = function(data) { cleanup(); if(cb) cb(data); };
@@ -1857,13 +1864,13 @@ function cloudJSONP(params, cb) {
 }
 
 function cloudRead(cb) {
-  var cbName = 'gcb'+Date.now();
+  var cbName = jsonpName('gcb');
   var s = document.createElement('script');
   var done = false;
   var timer = setTimeout(function(){ cleanup(); cb(null); }, JSONP_TIMEOUT);
   function cleanup() {
     if (done) return; done=true;
-    clearTimeout(timer); delete window[cbName];
+    clearTimeout(timer); jsonpRetire(cbName);
     try { document.head.removeChild(s); } catch(e) {}
   }
   window[cbName] = function(data) { cleanup(); cb((data&&data.ok)?data:null); };
@@ -4504,9 +4511,9 @@ function cuLoad(fresh){
   if(!CU_SCRIPT_URL){ if(!cuData) document.getElementById('cu-body').innerHTML='<div class="cu-empty">⚠️ ยังไม่ได้ตั้งค่า CU_SCRIPT_URL (Web App ของ Sprayer APP Now)</div>'; return; }
   _cuLoading=true;
   var upd=document.getElementById('cu-upd'); upd.textContent='⏳ กำลังโหลดข้อมูลล่าสุด…';
-  var cbName='gcu'+Date.now(), s=document.createElement('script'), done=false;
+  var cbName=jsonpName('gcu'), s=document.createElement('script'), done=false;
   function fin(data){
-    if(done) return; done=true; _cuLoading=false; clearTimeout(timer); delete window[cbName];
+    if(done) return; done=true; _cuLoading=false; clearTimeout(timer); jsonpRetire(cbName);
     try{ document.head.removeChild(s); }catch(e){}
     if(data&&data.ok&&data.events){ cuSetData(data); try{ localStorage.setItem(CU_CACHE_KEY,JSON.stringify(data)); }catch(e){} if(fresh) toast('✅ โหลดข้อมูลล่าสุดแล้ว'); }
     else { cuShowUpd(cuData?' · ⚠️ ออฟไลน์ ใช้ข้อมูลที่บันทึกไว้':''); if(!cuData) document.getElementById('cu-body').innerHTML='<div class="cu-empty">⚠️ โหลดข้อมูลไม่ได้ — ตรวจสอบอินเทอร์เน็ตแล้วกด 🔄 รีเฟรช</div>'; }
