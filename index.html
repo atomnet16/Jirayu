@@ -1398,7 +1398,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.46.p3+lb+cu'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.47.p3+lb+cu'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -4570,11 +4570,11 @@ function cuRender(){
   // ③ ค่าใช้จ่ายรายครั้ง (คอลัมน์ H Spread/Spray + I Rental costs USD)
   var C=cuCosts(R);
   if(C.rows.length){
-    h+='<div class="cu-sec"><span>③ ค่าใช้จ่ายรายครั้ง (Spread / Spray)</span></div>'
-      +'<div class="cu-ev" style="padding:4px 12px 8px"><table class="cu-tb"><tr><th>ครั้งที่ / วันที่</th><th>ประเภท</th><th>USD</th></tr>'
+    h+='<div class="cu-sec"><span>③ ค่าใช้จ่ายรายครั้ง (ค่าจ้าง Drone)</span></div>'
+      +'<div class="cu-ev" style="padding:4px 12px 8px"><table class="cu-tb"><tr><th>ครั้งที่ / วันที่</th><th>ประเภท</th><th>ค่าจ้าง Drone (USD)</th></tr>'
       +C.rows.map(function(e){ return '<tr><td>#'+e.no+' · '+cuFd(e.d)+'</td><td>'+cuEsc(e.k||'-')+'</td><td>'+(e.h>0?cuUsd(e.h):'-')+'</td></tr>'; }).join('')
       +(C.kinds.length>1?C.kinds.map(function(k){ return '<tr><td colspan="2">รวม '+cuEsc(k)+' ('+C.by[k].n+' ครั้ง)</td><td>'+cuUsd(C.by[k].s)+'</td></tr>'; }).join(''):'')
-      +'<tr class="cu-sum"><td colspan="2">รวมทั้งฤดู'+(C.kinds.length===1?' — '+cuEsc(C.kinds[0]):'')+' ('+C.rows.length+' ครั้ง)</td><td>'+cuUsd(C.sum)+'</td></tr></table></div>';
+      +'<tr class="cu-sum"><td colspan="2">รวมค่าจ้าง Drone ทั้งฤดู'+(C.kinds.length===1?' — '+cuEsc(C.kinds[0]):'')+' ('+C.rows.length+' ครั้ง)</td><td>'+cuUsd(C.sum)+'</td></tr></table></div>';
   }
   body.innerHTML=h;
 }
@@ -4646,15 +4646,15 @@ function cuSummaryHtml(R){
   if(paid.length){
     var sum=0, byK={}, kOrd=[];
     paid.forEach(function(e){ var k=e.k||'(ไม่ระบุ)'; if(!byK[k]){ byK[k]={n:0,s:0}; kOrd.push(k); } byK[k].n++; byK[k].s+=(e.h||0); sum+=(e.h||0); });
-    var payT=function(rows){ return '<table class="cus-log"><colgroup><col style="width:60px"><col style="width:96px"><col><col style="width:104px"></colgroup>'
-      +'<tr><th>ครั้งที่</th><th>วันที่</th><th>ประเภท</th><th style="text-align:right">ค่าใช้จ่าย (USD)</th></tr>'
+    var payT=function(rows){ return '<table class="cus-log"><colgroup><col style="width:60px"><col style="width:96px"><col><col style="width:140px"></colgroup>'
+      +'<tr><th>ครั้งที่</th><th>วันที่</th><th>ประเภท</th><th style="text-align:right">ค่าจ้าง Drone (USD)</th></tr>'
       +rows.map(function(e){ return '<tr><td class="no">#'+e.no+'</td><td>'+fd(e.d)+'</td><td>'+cuEsc(e.k||'-')+'</td><td class="m">'+(e.h>0?fu(e.h):'-')+'</td></tr>'; }).join('')+'</table>'; };
     var ph=Math.ceil(paid.length/2);
-    h+='<div class="cus-sec" style="margin-top:4px">③ ค่าใช้จ่ายรายครั้ง (Spread / Spray)</div>'
+    h+='<div class="cus-sec" style="margin-top:4px">③ ค่าใช้จ่ายรายครั้ง (ค่าจ้าง Drone)</div>'
       +(paid.length>8?'<div class="cus-two">'+payT(paid.slice(0,ph))+payT(paid.slice(ph))+'</div>':payT(paid))   // เกิน 8 รายการ → 2 คอลัมน์
       +'<table class="cus-log" style="margin-top:4px"><colgroup><col><col style="width:104px"></colgroup>'
       +(kOrd.length>1?kOrd.map(function(k){ return '<tr><td>รวม '+cuEsc(k)+' ('+byK[k].n+' ครั้ง)</td><td class="m">'+fu(byK[k].s)+'</td></tr>'; }).join(''):'')
-      +'<tr class="sum"><td>รวมค่าใช้จ่ายทั้งฤดู'+(kOrd.length===1?' — '+cuEsc(kOrd[0]):'')+' ('+paid.length+' ครั้ง)</td><td class="m">'+fu(sum)+'</td></tr></table>';
+      +'<tr class="sum"><td>รวมค่าจ้าง Drone ทั้งฤดู'+(kOrd.length===1?' — '+cuEsc(kOrd[0]):'')+' ('+paid.length+' ครั้ง)</td><td class="m">'+fu(sum)+'</td></tr></table>';
   }
   return h+'</div></div><div class="cus-ft">สร้างเมื่อ '+ts+'</div></div>';
 }
