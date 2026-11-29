@@ -1387,6 +1387,9 @@ var CHEMS = [
 
 
 // รายชื่อเครื่องพ่น — แก้ที่นี่ที่เดียว ใช้กับ MX-01, LD-01, SR-01 และหน้าบันทึกการพ่นจริง (ตัวเลือกใน HTML เป็นค่าสำรอง และถูกเติมใหม่จากรายการนี้ตอนเปิดแอพ)
+// ชื่อสารที่แสดงบนหน้าจอ (ชื่อที่เก็บใน Sheet/คอลัมน์ MX-01, LD-01, STOCK_INIT ยังเป็นชื่อเดิม ห้ามเปลี่ยน ไม่งั้นประวัติแยกคอลัมน์)
+var CHEM_LABEL = {'Ametryn 80':'Ametryn'};
+function chemLabel(n){ return CHEM_LABEL[n]||n; }
 var SPRAYERS = ['P-Mantis','Cricket','DJIT50','DJI Rent'];
 function fillSprayerSelects(){
   document.querySelectorAll('select[data-sprayers]').forEach(function(sel){
@@ -1409,7 +1412,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.50.p3+lb+cu'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.51.p3+lb+cu'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -2119,7 +2122,7 @@ function renderTanks() {
     tank.chems.forEach(function(c,ci){
       var u=(CHEMS.find(function(x){return x.n===c.n;})||{u:'—'}).u;
       html+='<div class="cr"><div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="font-size:10px;color:var(--muted)">Chemical #'+(ci+1)+'</span><button class="rm" onclick="remTankChem('+ti+','+ci+')">✕</button></div>';
-      html+='<div onclick="openChem('+ci+',\'mx\','+ti+')" style="cursor:pointer"><input type="text" value="'+c.n+'" placeholder="ជ្រើសសារធាតុ..." readonly style="cursor:pointer;margin-bottom:4px;color:'+(c.n?'var(--text)':'var(--faint)')+'"></div>';
+      html+='<div onclick="openChem('+ci+',\'mx\','+ti+')" style="cursor:pointer"><input type="text" value="'+chemLabel(c.n)+'" placeholder="ជ្រើសសារធាតុ..." readonly style="cursor:pointer;margin-bottom:4px;color:'+(c.n?'var(--text)':'var(--faint)')+'"></div>';
       html+='<div class="g2"><div><label>Qty ('+u+')</label><input type="number" step=".001" placeholder="0" value="'+(c.q||'')+'" data-ti="'+ti+'" data-ci="'+ci+'" class="mx-qty" oninput="mxTanks['+ti+'].chems['+ci+'].q=this.value;calcTotal()" onchange="mxTanks['+ti+'].chems['+ci+'].q=this.value;calcTotal()"></div>';
       html+='<div><label>Unit</label><input type="text" value="'+u+'" readonly style="color:var(--muted)"></div></div></div>';
     });
@@ -2173,7 +2176,7 @@ function renderLDChems(){
     html+='<div class="cr"><div style="display:flex;justify-content:space-between;margin-bottom:4px">'
       +'<span style="font-size:10px;color:var(--muted)">Chemical #'+(i+1)+'</span>'
       +(ldChems.length>1?'<button class="rm" onclick="ldRemChem('+i+')">✕</button>':'')+'</div>';
-    html+='<div onclick="openChem('+i+',\'ld\')" style="cursor:pointer"><input type="text" value="'+c.n+'" placeholder="ជ្រើសសារធាតុ..." readonly style="cursor:pointer;margin-bottom:4px;color:'+(c.n?'var(--text)':'var(--faint)')+'"></div>';
+    html+='<div onclick="openChem('+i+',\'ld\')" style="cursor:pointer"><input type="text" value="'+chemLabel(c.n)+'" placeholder="ជ្រើសសារធាតុ..." readonly style="cursor:pointer;margin-bottom:4px;color:'+(c.n?'var(--text)':'var(--faint)')+'"></div>';
     html+='<div class="g2"><div><label>Qty ('+u+')</label><input type="number" step=".001" placeholder="0" value="'+(c.q||'')+'" oninput="ldChems['+i+'].q=this.value" onchange="ldChems['+i+'].q=this.value"></div>';
     html+='<div><label>លើឡានឥឡូវ (บนรถตอนนี้)</label><input type="text" value="'+(have===null?'—':have.toFixed(2)+' '+u)+'" readonly style="color:var(--muted)"></div></div></div>';
   });
@@ -2248,7 +2251,7 @@ function renderTruckStock(){
     var v=ts.stock[n];
     var col=v<-0.001?'var(--danger)':(v<0.001?'var(--muted)':'var(--acc)');
     html+='<div style="display:flex;justify-content:space-between;align-items:baseline;padding:3px 0;border-bottom:1px dotted var(--bdr);font-size:12px">'
-      +'<span style="color:var(--text)">'+n+'</span>'
+      +'<span style="color:var(--text)">'+chemLabel(n)+'</span>'
       +'<span style="font-weight:800;color:'+col+'">'+v.toFixed(2)+' '+u
       +'<span style="font-size:9px;color:var(--muted);font-weight:400"> (ขึ้น '+(ts.loaded[n]||0).toFixed(2)+' · ใช้ '+(ts.used[n]||0).toFixed(2)+')</span></span>'
       +'</div>';
@@ -2326,7 +2329,7 @@ function buildChemList(q){
   var html=list.map(function(c){
     var sel=cur===c.n?' sel':'';
     var safeName=c.n.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-    return '<div class="cmi'+sel+'" onclick="selectChem(\''+safeName+'\')"><div><div class="cn">'+c.n+'</div><div class="ct">'+c.t+'</div></div></div>';
+    return '<div class="cmi'+sel+'" onclick="selectChem(\''+safeName+'\')"><div><div class="cn">'+chemLabel(c.n)+'</div><div class="ct">'+c.t+'</div></div></div>';
   }).join('');
   document.getElementById('chem-list').innerHTML=html;
 }
@@ -2410,7 +2413,7 @@ function buildChemDetail(r) {
   }
   Object.keys(ac).forEach(function(n) {
     var u = (CHEMS.find(function(x){return x.n===n;})||{u:''}).u;
-    rows.push('<div class="crow"><span style="color:var(--muted)">'+n+'</span><span class="cval" style="color:var(--teal)">'+parseFloat(ac[n]).toFixed(2)+' '+u+'</span></div>');
+    rows.push('<div class="crow"><span style="color:var(--muted)">'+chemLabel(n)+'</span><span class="cval" style="color:var(--teal)">'+parseFloat(ac[n]).toFixed(2)+' '+u+'</span></div>');
   });
   if (r.totalWater) rows.push('<div class="crow"><span style="color:var(--muted)">\uD83D\uDCA7 Total Water</span><span class="cval" style="color:var(--blue)">'+r.totalWater+' L</span></div>');
   if (r.sprayer)    rows.push('<div class="crow"><span style="color:var(--muted)">\uD83D\uDE81 Sprayer</span><span class="cval">'+r.sprayer+'</span></div>');
@@ -2582,7 +2585,8 @@ var SR_TOL = 0.10;                 // ยอมให้อัตราที่
 var SR_GOOD = 0.8, SR_MID = 0.5;   // ได้ผลดี ≥80% | ปานกลาง ≥50% (ค่าสมมติ ปรับได้)
 var SR_PEOPLE = ['JIRAYU NANTALAKHA','NIRUT PHAYACHAI','ARIYAPAS PATTANAPORNPAISARN','KRISSANAPON INTAYUNG'];
 // ชื่อสารในรายการ DATA AN ที่ต่างจากรายการ CHEMS ของระบบ Mixing/สต็อก (ใช้ตอนเติมสารลงฟอร์ม Mixing และนับยอดที่ใช้จริง)
-var SR_MX_MAP = {'Ametryn':'Ametryn 80','Fluazipob':'Fluazifop','Becano (Indaziflam)':'Indaziflam (Becano)'};
+var SR_CHEM_ALIAS = {'Fluazipob':'Fluazifop'};   // ชื่อเก่าใน SR → ชื่อมาตรฐาน
+var SR_MX_MAP = {'Ametryn':'Ametryn 80','Fluazipob':'Fluazifop','Becano (Indaziflam)':'Indaziflam (Becano)'};   // 'Fluazipob' = ชื่อเก่าใน SR ที่บันทึกไว้ก่อน v14.9.51
 function srMxName(n){ return SR_MX_MAP[n]||n; }
 function srInMx(n){ var m=srMxName(n); for(var i=0;i<CHEMS.length;i++) if(CHEMS[i].n===m) return true; return false; }
 var SR_CROPS = ['Corn','Cassava','Soy Bean','Mung Bean','Avocado','Mango','Cashew Nut','Coconut','Jackfruit','Tamarind','Durian','Other'];
@@ -2597,7 +2601,7 @@ var SR_CHEMS = [
 {n:'Emamecthrin',u:'Kg',h:0.3},{n:'Belt',u:'Kg',h:0.1},{n:'Lufenuron',u:'L',h:0.3},{n:'Fipronil',u:'L',h:0.25},{n:'Acefate',u:'Kg'},{n:'Altacor',u:'Kg',h:0.05},
 {n:'Profenofos',u:'L',h:0.5},{n:'Actara (Thiamethoxam)',u:'Kg'},{n:'Cruiser',u:'L'},{n:'Methomyl',u:'Kg'},{n:'Eforia',u:'L',h:0.25},{n:'Amrarar',u:'Kg',h:0.12},
 {n:'Chlorfenapyr',u:'L',h:0.6},{n:'Bifentrin (Talstar)',u:'L'},{n:'Glyphosate',u:'L',h:3.13},{n:'Dual Gold',u:'L',h:1.44},{n:'2,4-D',u:'L',h:0.8},{n:'Clio Pro',u:'L',h:0.11},
-{n:'Fluazipob',u:'L'},{n:'Atrazine',u:'Kg',h:0.9},{n:'Nicosulfuron',u:'L',h:0.8},{n:'Laudis',u:'L',h:0.1},{n:'Sumisoya',u:'Kg',h:0.05},{n:'Acetochlor',u:'L',h:2.07},
+{n:'Fluazifop',u:'L'},{n:'Atrazine',u:'Kg',h:0.9},{n:'Nicosulfuron',u:'L',h:0.8},{n:'Laudis',u:'L',h:0.1},{n:'Sumisoya',u:'Kg',h:0.05},{n:'Acetochlor',u:'L',h:2.07},
 {n:'Glufosinate',u:'L',h:3},{n:'Pendimethalin',u:'L',h:2.86},{n:'Ametryn',u:'Kg',h:2},{n:'Becano (Indaziflam)',u:'L'},{n:'Carboxin',u:'Kg',h:0.11},{n:'Metalaxyl',u:'Kg'},
 {n:'Ortiva',u:'L'},{n:'Nativo',u:'Kg',h:0.25},{n:'Atemis',u:'L',h:0.3},{n:'Mammoth Zinc',u:'L',h:0.1},{n:'Mammoth Ca+B',u:'L',h:0.1},{n:'K30',u:'L',h:0.11},
 {n:'Euro seed',u:'L',h:0.1},{n:'Virtus',u:'Kg'},{n:'MgSO4',u:'Kg'},{n:'Fergan',u:'L',h:0.1},{n:'Vetget oil',u:'L',h:0.1},{n:'Surfactant',u:'L',h:0.1}];
@@ -2703,7 +2707,7 @@ function srRowOf(id){ for(var i=0;i<srRows.length;i++) if(srRows[i].id===id) ret
 function srRenderRows(){
   var wrap=document.getElementById('sr-chem-rows');
   wrap.innerHTML = srRows.map(function(r){
-    var opts='<option value="">— ជ្រើសថ្នាំ —</option>'+SR_CHEMS.map(function(c){ return '<option'+(r.chem===c.n?' selected':'')+' value="'+srE(c.n)+'">'+srE(c.n)+' ('+c.u+')</option>'; }).join('');
+    var opts='<option value="">— ជ្រើសថ្នាំ —</option>'+SR_CHEMS.map(function(c){ return '<option'+((SR_CHEM_ALIAS[r.chem]||r.chem)===c.n?' selected':'')+' value="'+srE(c.n)+'">'+srE(c.n)+' ('+c.u+')</option>'; }).join('');
     var c=srChem(r.chem), u=c?c.u:'';
     return '<div class="chem-card"><div class="cc-top">'
       +'<select onchange="srPickChem('+r.id+',this.value)">'+opts+'</select>'
@@ -3835,7 +3839,7 @@ function p3SetType(t,rec){
 }
 // ---------- ฟอร์มพ่นสาร: หลายสารต่อครั้ง กรอกปริมาณรวมทั้งแปลง (kg / L) ----------
 var p3SprayRows=[];
-function srChemU(name){ for(var i=0;i<SR_CHEMS.length;i++) if(SR_CHEMS[i].n===name) return SR_CHEMS[i].u==='Kg'?'kg':'L'; return null; }
+function srChemU(name){ name=SR_CHEM_ALIAS[name]||name; for(var i=0;i<SR_CHEMS.length;i++) if(SR_CHEMS[i].n===name) return SR_CHEMS[i].u==='Kg'?'kg':'L'; return null; }
 function p3SpraySync(){
   p3SprayRows=p3SprayRows.map(function(x,i){ return {product:srV('p3-sp-prod-'+i).trim(), total:srV('p3-sp-tot-'+i), unit:srV('p3-sp-unit-'+i)||x.unit}; });
 }
