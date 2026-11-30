@@ -728,6 +728,7 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
     <button class="sr-btn" style="background:var(--acc)" id="p3-pdf-btn" onclick="p3MakePdf()">📄 สร้าง PDF (A4 1 แผ่น)</button>
     <button class="sr-btn" style="background:var(--acc)" id="p3-img-btn" onclick="p3MakeImage()">🖼️ สร้างรูป (PNG)</button>
   </div>
+  <div id="p3-send-status" role="status" style="display:none;margin-top:8px;padding:9px 12px;border-radius:10px;border:1px solid rgba(128,128,128,.4);background:rgba(255,255,255,.6);font-size:12.5px;line-height:1.55;font-weight:600"></div>
   <div class="sr-info" id="p3-report-msg"></div>
 </div>
 <div id="p3-pick" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.55);align-items:flex-end;justify-content:center" onclick="if(event.target===this)p3ClosePick()"><div style="background:var(--card,#fff);color:inherit;width:100%;max-width:480px;max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px 18px;box-sizing:border-box;background-color:#fff"><div id="p3-pick-body"></div></div></div>
@@ -1412,7 +1413,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.52.p3+lb+cu'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.53.p3+lb+cu'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -4250,19 +4251,24 @@ function p3CopyReport(){
   if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done,fallback); else fallback();
 }
 var _p3Sending=false;
+// สถานะการส่ง LINE ค้างใต้ปุ่ม (toast หายใน 2.5 วินาที ทำให้ดูเหมือนค้าง)
+function p3SendStatus(msg){ var el=document.getElementById('p3-send-status'); if(el){ el.textContent=msg; el.style.display=msg?'block':'none'; } }
 function p3SendReport(){
   if(_p3Sending) return;
-  if(!p3CloudOk()){ toast('⚠️ ต้องออนไลน์เพื่อส่ง LINE — ใช้ "คัดลอกข้อความ" แทนได้'); return; }
+  if(!p3CloudOk()){ var off='⚠️ ต้องออนไลน์เพื่อส่ง LINE — ใช้ "คัดลอกข้อความ" แทนได้'; p3SendStatus(off); toast(off); return; }
   var date=p3ReportDate();
   if(!window.confirm('ส่งสรุปแปลง P3 วันที่ '+srFmtDate(date)+' เข้า LINE ?')) return;
-  var text=p3ReportText(), key=uid('SUM'), tries=0, btn=document.getElementById('p3-send-btn');
-  _p3Sending=true; if(btn) btn.disabled=true; toast('⏳ กำลังส่ง…');
+  var text=p3ReportText(), key=uid('SUM'), tries=0, btn=document.getElementById('p3-send-btn'), label=btn?btn.innerHTML:'', t0=Date.now();
+  function tick(){ p3SendStatus('⏳ กำลังส่งเข้า LINE… '+Math.round((Date.now()-t0)/1000)+' วินาที (ปกติประมาณ 10 วินาที กรุณารอ)'); }
+  _p3Sending=true; if(btn){ btn.disabled=true; btn.innerHTML='⏳ กำลังส่ง…'; } tick();
+  var timer=setInterval(tick,1000);
   // 1) ฝากข้อความไว้ที่ Apps Script (POST, ข้อความยาวเกิน URL ได้)  2) สั่งส่งด้วย JSONP เพื่ออ่านผลกลับ
   cloudWrite({action:'stageP3Summary', key:key, text:text});
-  function finish(msg){ _p3Sending=false; if(btn) btn.disabled=false; toast(msg); }
+  function finish(msg){ clearInterval(timer); _p3Sending=false; if(btn){ btn.disabled=false; btn.innerHTML=label; } p3SendStatus(msg+' · '+new Date().toTimeString().slice(0,5)+' น.'); toast(msg); }
   function ask(){
     cloudJSONP({action:'sendP3Summary', key:key}, function(res){
-      if(res && res.ok && res.sent) finish('✅ ส่งสรุป P3 เข้า LINE แล้ว');
+      if(res && res.ok && res.sent) finish('✅ ส่งสรุป P3 เข้า LINE แล้ว (ส่งเฉพาะข้อความ)');
+      else if(!res) finish('⚠️ ไม่ได้รับคำตอบจากเซิร์ฟเวอร์ — ตรวจในกลุ่ม LINE ก่อนส่งซ้ำ');
       else if(res && res.ok && res.reason==='not-ready' && tries++<4) setTimeout(ask,2500);
       else if(res && res.ok && res.reason==='no-line') finish('⚠️ ยังไม่ได้ตั้งค่า LINE ใน Apps Script');
       else if(res && res.ok && res.reason==='not-ready') finish('❌ ส่งไม่สำเร็จ (เซิร์ฟเวอร์ไม่ได้รับข้อความ) — ลองใหม่ หรือคัดลอกไปวางเอง');
@@ -4287,10 +4293,29 @@ function p3PdfLibs(){
     return p3LoadScript(P3_LIBS.pdf,function(){ return !!(window.jspdf&&window.jspdf.jsPDF); }); });
 }
 function p3BlobToDataUrl(blob){ return new Promise(function(res,rej){ var fr=new FileReader(); fr.onload=function(){ res(fr.result); }; fr.onerror=function(){ rej(fr.error); }; fr.readAsDataURL(blob); }); }
-// รูปในรายงาน: อ่านจาก IndexedDB เป็น data URL (รูปที่อยู่แค่บน Drive ใช้ไม่ได้ — canvas จะถูกบล็อกข้ามโดเมน)
+// ลิงก์ Drive → lh3.googleusercontent.com (เปิดข้ามโดเมนได้ จึงใส่ในรายงานได้ — drive.google.com/thumbnail ถูกบล็อก)
+function p3DriveImg(url,w){
+  var m=String(url||'').match(/(?:[?&]id=|\/d\/)([\w-]+)/);
+  return m?'https://lh3.googleusercontent.com/d/'+m[1]+'=w'+w:null;
+}
+function p3DriveUrlOf(id){
+  for(var i=0;i<p3Recs.length;i++){ var a=p3Recs[i].photos||[]; for(var j=0;j<a.length;j++) if(a[j].id===id && a[j].driveUrl) return a[j].driveUrl; }
+  return null;
+}
+// ขนาด 1200 ต่างจากรูปตัวอย่าง (1280) เพื่อไม่ให้ได้ cache ที่โหลดแบบไม่ข้ามโดเมน
+function p3FetchDrivePhoto(id){
+  var u=p3DriveImg(p3DriveUrlOf(id),1200);
+  if(!u) return Promise.resolve(null);
+  var ac=window.AbortController?new AbortController():null, to=setTimeout(function(){ if(ac) ac.abort(); },15000);
+  return fetch(u,{mode:'cors',credentials:'omit',signal:ac?ac.signal:undefined}).then(function(r){ return r.ok?r.blob():null; })
+    .then(function(b){ return (b && /^image\//.test(b.type))?p3BlobToDataUrl(b):null; })
+    .catch(function(){ return null; }).then(function(d){ clearTimeout(to); return d; });
+}
+// รูปในรายงาน: อ่านจากเครื่อง (IndexedDB) ก่อน ถ้าไม่มี (เช่น เปิดบนคอม) ดึงจาก Drive
 function p3ReportPhotos(m){
   return Promise.all(m.photos.map(function(p){
-    return p3PhotoGet(p.id).then(function(r){ return (r&&r.blob)?p3BlobToDataUrl(r.blob):null; }).catch(function(){ return null; });
+    return p3PhotoGet(p.id).then(function(r){ return (r&&r.blob)?p3BlobToDataUrl(r.blob):null; }).catch(function(){ return null; })
+      .then(function(d){ return d||p3FetchDrivePhoto(p.id); });
   })).then(function(a){ return a.filter(Boolean); });
 }
 function p3ReportHtml(m,imgs){
@@ -4397,7 +4422,7 @@ function p3RenderPick(){
     +'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">'+p3PickPool.map(function(p){
       var i=p3PickSel.indexOf(p.id), on=i>=0;
       return '<div onclick="p3PickToggle(\''+srE(p.id)+'\')" style="position:relative;cursor:pointer;border-radius:8px;overflow:hidden;border:3px solid '+(on?'var(--acc,#1f7a4d)':'transparent')+'">'
-        +'<img data-p3ph="'+srE(p.id)+'" alt="" style="width:100%;aspect-ratio:1/1;object-fit:cover;display:block;background:#eee">'
+        +'<img data-p3ph="'+srE(p.id)+'"'+(p3DriveUrlOf(p.id)?' data-drive="'+srE(p3DriveUrlOf(p.id))+'"':'')+' alt="" style="width:100%;aspect-ratio:1/1;object-fit:cover;display:block;background:#eee">'
         +(on?'<span style="position:absolute;top:4px;right:4px;background:var(--acc,#1f7a4d);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700">'+(i+1)+'</span>':'')
         +'<span style="position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);color:#fff;font-size:10px;padding:2px 4px">'+(P3_ICONS[p.type]||'📱')+' '+p3ThDate(p.date)+(p.type==='phone'?' · จากมือถือ':'')+'</span></div>';
     }).join('')+'</div>'
@@ -4445,8 +4470,9 @@ function p3MakeReport(kind,ids){
   busy(true);
   var m=P3Core.reportModel({recs:p3Recs, mxDates:p3MxDates(), cfg:p3Cfg(), ferts:p3Ferts(), date:p3ReportDate()}), host=null;
   m.photos=ids.map(function(id){ return {id:id}; }); m.photosTotal=ids.length;   // รูปตามที่ผู้ใช้เลือก
+  var missing=0;
   Promise.all([isPng?p3LoadScript(P3_LIBS.h2c,function(){ return !!window.html2canvas; }):p3PdfLibs(), p3ReportPhotos(m)]).then(function(x){
-    var imgs=x[1];
+    var imgs=x[1]; missing=m.photos.length-imgs.length;
     host=document.createElement('div');
     host.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1123px;background:#fff;color:#111;overflow:hidden;box-sizing:border-box;padding:28px 34px 40px;line-height:1.35;font-family:inherit';
     host.innerHTML='<div id="p3-rp-in" style="transform-origin:top left">'+p3ReportHtml(m,imgs)+'</div>'+p3ReportFoot();
@@ -4470,6 +4496,9 @@ function p3MakeReport(kind,ids){
     return blobP.then(function(blob){
       var name='P3_'+m.date+(isPng?'.png':'.pdf'), file=new File([blob],name,{type:isPng?'image/png':'application/pdf'});
       busy(false);
+      if(missing) toast('⚠️ โหลดรูปไม่ได้ '+missing+' รูป — รายงานไม่มีรูปนั้น');
+      // คอมพิวเตอร์: บันทึกไฟล์ทันที + หน้าต่างคัดลอกรูปไปวางใน LINE (หน้าต่างแชร์ของ Windows ปิดแล้วไม่ได้ไฟล์)
+      if(!p3IsMobile()){ p3DownloadBlob(blob,name); p3ShowResult(blob,name,isPng,missing); return; }
       if(navigator.canShare && navigator.canShare({files:[file]})){
         return navigator.share({files:[file], title:'รายงานแปลง P3 '+srFmtDate(m.date)}).then(function(){ toast('✅ แชร์'+label+'แล้ว'); },function(e){
           if(e&&e.name==='AbortError') return;     // ผู้ใช้ปิดหน้าต่างแชร์เอง
@@ -4487,6 +4516,32 @@ function p3DownloadBlob(blob,name){
   var a=document.createElement('a'), u=URL.createObjectURL(blob); a.href=u; a.download=name; document.body.appendChild(a); a.click();
   setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(u); },4000);
   toast('📄 บันทึกไฟล์ '+name+' แล้ว');
+}
+// มือถือ/แท็บเล็ต (รวม iPad ที่แจ้งตัวเป็น Mac) → ใช้หน้าต่างแชร์ · คอมพิวเตอร์ → บันทึกไฟล์/คัดลอกรูป
+function p3IsMobile(){
+  var d=navigator.userAgentData, ua=navigator.userAgent||'';
+  if(d && d.mobile) return true;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints>1);
+}
+var p3Result=null;   // {blob,name,url} ของรายงานล่าสุดบนคอมพิวเตอร์
+function p3ShowResult(blob,name,isPng,missing){
+  if(p3Result) URL.revokeObjectURL(p3Result.url);
+  p3Result={blob:blob, name:name, url:URL.createObjectURL(blob)};
+  var canCopy=isPng && !!(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write);
+  document.getElementById('p3-pick-body').innerHTML='<div style="font-weight:700;font-size:15px">✅ สร้าง'+(isPng?'รูป':' PDF')+'แล้ว</div>'
+    +'<div class="sr-sub" style="margin:2px 0 8px">บันทึกไฟล์ <b>'+srE(name)+'</b> ไว้ในโฟลเดอร์ดาวน์โหลดแล้ว'+(missing?'<br>⚠️ โหลดรูปประกอบไม่ได้ '+missing+' รูป':'')+'</div>'
+    +(isPng?'<img src="'+p3Result.url+'" alt="ตัวอย่างรายงาน" style="display:block;max-width:100%;max-height:46vh;margin:0 auto;border:1px solid #e5e7eb;border-radius:6px">':'')
+    +'<div class="sr-info" id="p3-copy-msg" style="margin-top:8px">'+(canCopy?'ส่งใน LINE บนคอม: กด "คัดลอกรูป" แล้วเปิดห้องแชต กด Ctrl+V':'ส่งใน LINE บนคอม: ลากไฟล์จากโฟลเดอร์ดาวน์โหลดไปวางในห้องแชต')+'</div>'
+    +'<div class="sr-btns" style="margin-top:10px">'+(canCopy?'<button class="sr-btn" style="background:var(--teal)" onclick="p3CopyImage()">📋 คัดลอกรูป</button>':'')
+    +'<button class="sr-btn ghost" onclick="p3DownloadBlob(p3Result.blob,p3Result.name)">⬇️ บันทึกไฟล์อีกครั้ง</button><button class="sr-btn ghost" onclick="p3ClosePick()">ปิด</button></div>';
+  document.getElementById('p3-pick').style.display='flex';
+}
+function p3CopyImage(){
+  var box=document.getElementById('p3-copy-msg');
+  function say(t){ if(box) box.innerHTML=t; }
+  function fail(){ say('❌ คัดลอกรูปไม่ได้ — ลากไฟล์จากโฟลเดอร์ดาวน์โหลดไปวางในห้องแชตแทน'); }
+  if(!p3Result) return;
+  try{ navigator.clipboard.write([new ClipboardItem({'image/png':p3Result.blob})]).then(function(){ say('<b>📋 คัดลอกรูปแล้ว</b> — เปิดห้องแชตใน LINE แล้วกด Ctrl+V'); },fail); }catch(e){ fail(); }
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -5113,7 +5168,7 @@ function p3Hydrate(root){
     var id=img.getAttribute('data-p3ph');
     p3PhotoUrl(id).then(function(u){
       if(u) img.src=u;
-      else if(img.getAttribute('data-drive')) img.src=img.getAttribute('data-drive');
+      else if(img.getAttribute('data-drive')) img.src=p3DriveImg(img.getAttribute('data-drive'),1280)||img.getAttribute('data-drive');
       else { img.title='รูปไม่อยู่ในเครื่องนี้'; img.style.opacity='.35'; img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><text x="12" y="16" font-size="12" text-anchor="middle">🖼</text></svg>'); }
     });
   });

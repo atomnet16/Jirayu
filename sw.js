@@ -1,4 +1,4 @@
-const CACHE = 'chemcontrol-v100';
+const CACHE = 'chemcontrol-v101';
 const STATIC = [
   '/Jirayu/',
   '/Jirayu/index.html',
@@ -32,6 +32,9 @@ self.addEventListener('activate', e => {
 // - GAS (script.google.com) â†’ Network-only (dynamic data)
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
+
+  // Drive photos: let the browser handle them (a cached no-cors copy would break loading them into reports)
+  if (url.hostname.endsWith('googleusercontent.com') || url.hostname === 'drive.google.com') return;
 
   // GAS requests â€” network only (à¹„à¸¡à¹ˆ cache à¹€à¸žà¸£à¸²à¸° dynamic data)
   if (url.hostname.includes('script.google.com')) {
