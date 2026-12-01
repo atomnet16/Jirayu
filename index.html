@@ -1413,7 +1413,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.53.p3+lb+cu'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.54.p3+lb+cu'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -3253,6 +3253,7 @@ function srExportXlsx(){
 // LB-01 · คนงานรายวัน (เก็บแยก ไม่ใช้ records/handleSave ของ MX/LD)
 // ═══════════════════════════════════════════════════════════
 var LB_KEY='mf_lb', LB_DEL_KEY='mf_lb_deleted', LB_CLOUD=true;
+var LB_OT_MAX_H=12;   // ชม. OT สูงสุดต่อกลุ่ม (เดิม 6) — กันพิมพ์ผิด เช่น 80
 var LB_CONTRACTORS=['Thim','Vanda'];
 var LB_DEF_CON='Thim'; // ไม่ระบุผู้รับเหมา = Thim (Da = Vanda)
 // ผู้ดูแล: [ชื่อเล่น (ใช้ใน LINE), ชื่อเต็ม (เก็บในข้อมูล)]
@@ -3366,7 +3367,7 @@ function lbRenderRows(){
       +'<div class="grp"><label>OT (แยกกลุ่มได้ เช่น 2 คน × 2 ชม. และ 8 คน × 1 ชม.)</label>'
       +(r.ot||[]).map(function(g,gi){ return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">'
         +'<input type="number" inputmode="numeric" min="1" value="'+srE(g.n)+'" placeholder="คน" style="flex:1" oninput="lbOtSet('+r.id+','+gi+',\'n\',this.value)"><span>คน ×</span>'
-        +'<input type="number" inputmode="decimal" step="0.5" min="0.5" max="6" value="'+srE(g.h)+'" placeholder="ชม." style="flex:1" oninput="lbOtSet('+r.id+','+gi+',\'h\',this.value)"><span>ชม.</span>'
+        +'<input type="number" inputmode="decimal" step="0.5" min="0.5" max="'+LB_OT_MAX_H+'" value="'+srE(g.h)+'" placeholder="ชม." style="flex:1" oninput="lbOtSet('+r.id+','+gi+',\'h\',this.value)"><span>ชม.</span>'
         +'<button type="button" class="cc-rm" onclick="lbOtRem('+r.id+','+gi+')">✕</button></div>'; }).join('')
       +'<button type="button" class="sr-btn ghost" onclick="lbOtAdd('+r.id+')">＋ เพิ่มกลุ่ม OT</button></div>'
       +''
@@ -3434,7 +3435,7 @@ function lbValidate(){
       var g=og[gi], gn=n+'OT กลุ่ม '+(gi+1)+': ';
       if((g.n>0)!==(g.h>0)) return gn+'ใส่ทั้งจำนวนคนและชม. OT (หรือลบกลุ่มนี้)';
       if(Math.round(g.n)!==g.n) return gn+'จำนวนคนต้องเป็นจำนวนเต็ม';
-      if(g.h<0.5 || g.h>6) return gn+'ชม. OT ต้องอยู่ระหว่าง 0.5–6';
+      if(g.h<0.5 || g.h>LB_OT_MAX_H) return gn+'ชม. OT ต้องอยู่ระหว่าง 0.5–'+LB_OT_MAX_H;
       sumN+=g.n;
     }
     if(sumN>w) return n+'คน OT รวมทุกกลุ่ม ('+sumN+') ต้องไม่เกินจำนวนแรงงานเต็มวัน ('+w+')';
