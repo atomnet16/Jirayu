@@ -259,6 +259,12 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
 .sr-top b{font-size:14px}
 .sr-sub{color:var(--muted);font-size:11.5px}
 .sr-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.stk-b{flex:1;min-width:96px;border:none;border-radius:9px;padding:10px 6px;font-size:13px;font-weight:800;color:#fff;cursor:pointer}
+.stk-t{width:100%;border-collapse:collapse;font-size:12px}
+.stk-t td,.stk-t th{padding:5px 4px;border-bottom:1px dotted var(--bdr);text-align:right;vertical-align:top}
+.stk-t th{font-size:10px;color:var(--muted);font-weight:700}
+.stk-t td:first-child,.stk-t th:first-child{text-align:left}
+.stk-neg{color:var(--danger);font-weight:800}
 .sr-btn{flex:1;min-width:110px;border:none;border-radius:9px;padding:12px 8px;font-size:13px;font-weight:800;color:#fff;cursor:pointer}
 .sr-btn.ghost{background:rgba(255,255,255,.5);color:var(--danger);border:1.5px solid rgba(192,48,42,.35)}
 .sr-filter{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px}
@@ -386,6 +392,18 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
       <div class="fk">ចំការ P3</div>
       <div class="fe">บันทึกแปลง P3 (Pivot 3)</div>
       <span class="badge" id="p3-home-badge" style="background:rgba(26,107,54,.15);color:var(--acc)">PL-01</span>
+    </div>
+    <div class="fcard" onclick="stkOpen()">
+      <div style="width:78px;height:78px;display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:2px">📦</div>
+      <div class="fk">ស្តុកថ្នាំ</div>
+      <div class="fe">สต๊อกสารเคมี (คลัง · บนรถ)</div>
+      <span class="badge" id="stk-home-badge" style="background:rgba(26,107,54,.15);color:var(--acc)">STOCK</span>
+    </div>
+    <div class="fcard" onclick="showForm('st')">
+      <div style="width:78px;height:78px;display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:2px">📥</div>
+      <div class="fk">ទទួលថ្នាំចូលឃ្លាំង</div>
+      <div class="fe">รับสารเข้าคลัง</div>
+      <span class="badge" style="background:rgba(26,107,54,.15);color:var(--acc)">ST-01</span>
     </div>
     <div class="fcard ctr" onclick="showForm('cu'); cuOpen();">
       <div style="width:78px;height:78px;display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:2px">📋</div>
@@ -550,6 +568,43 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
   </div>
   <div class="grp"><label>Note</label><input type="text" id="ld-note" placeholder="..."></div>
   <button class="sbtn" style="background:var(--blue)" onclick="submitLD()">✓ រក្សាទីក (บันทึกขึ้นรถ)</button>
+</div>
+
+<div class="fw" id="fw-st">
+  <div class="fhdr">
+    <button class="back" onclick="hideForm()">← ត្រឡប់</button>
+    <div class="ftitle">📥 ទទួលថ្នាំចូលឃ្លាំង (รับสารเข้าคลัง)</div>
+    <span class="badge" style="background:rgba(26,107,54,.15);color:var(--acc)">ST-01</span>
+  </div>
+  <div class="g2">
+    <div class="grp"><label>Date</label><input type="date" id="st-date"></div>
+    <div class="grp"><label>អ្នកទទួល (ผู้รับ)</label><input type="text" id="st-recv" placeholder="ชื่อผู้รับ"></div>
+  </div>
+  <div class="grp"><label>เลขที่ใบส่งของ / อ้างอิง</label><input type="text" id="st-ref" placeholder="เช่น INV-1234"></div>
+  <div class="grp">
+    <div class="chem-hdr"><label>ថ្នាំគីមី (สารที่รับเข้า)</label><span class="chem-count" id="st-chem-count">0 ชนิด</span></div>
+    <div id="st-chem-rows"></div>
+    <button class="abtn" style="color:var(--acc)" onclick="stAddChem()">+ បន្ថែមថ្នាំ (เพิ่มสารอีกชนิด)</button>
+  </div>
+  <div class="grp"><label>Note</label><input type="text" id="st-note" placeholder="..."></div>
+  <button class="sbtn" style="background:var(--acc)" onclick="submitST()">✓ រក្សាទុក (บันทึกรับเข้าคลัง)</button>
+</div>
+
+<div class="fw" id="fw-stk">
+  <div class="fhdr">
+    <button class="back" onclick="hideForm()">← ត្រឡប់</button>
+    <div class="ftitle">📦 ស្តុកថ្នាំ (สต๊อกสารเคมี)</div>
+    <span class="badge" style="background:rgba(26,107,54,.15);color:var(--acc)">STOCK</span>
+  </div>
+  <div id="stk-info" style="font-size:11px;color:var(--muted);margin-bottom:8px"></div>
+  <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+    <button type="button" class="stk-b" style="background:var(--blue)" onclick="stkLoad(true)">🔄 ดึงข้อมูลใหม่</button>
+    <button type="button" class="stk-b" id="stk-png-btn" style="background:var(--acc)" onclick="stkReport()">📷 รายงาน PNG</button>
+    <button type="button" class="stk-b" style="background:var(--teal)" onclick="stkGoReceive()">📥 รับเข้าคลัง</button>
+  </div>
+  <input type="text" id="stk-q" placeholder="ค้นหาชื่อสาร..." oninput="stkRender()" style="margin-bottom:6px">
+  <label style="font-size:12px;display:flex;align-items:center;gap:6px;margin-bottom:8px"><input type="checkbox" id="stk-all" onchange="stkRender()" style="width:auto"> แสดงสารที่ยังไม่เริ่มนับด้วย</label>
+  <div id="stk-list"></div>
 </div>
 
 <!-- SR-01 · SPRAY REQUEST FORM -->
@@ -1413,7 +1468,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.54.p3+lb+cu'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.55.p3+lb+cu+stk'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -1579,7 +1634,7 @@ function sanitizeAllChems(ac, max) {
   });
   return clean;
 }
-function chemMaxFor(r) { return (r && r.type === 'ld') ? LD_MAX : 2000; }
+function chemMaxFor(r) { return (r && (r.type === 'ld' || r.type === 'st')) ? LD_MAX : 2000; }
 
 function renderSettings() {
   var lsEl = document.getElementById('set-last-sync');
@@ -1645,7 +1700,9 @@ function showForm(f) {
   if (!editMode) {  // ไม่ reset ถ้ากำลัง pre-populate สำหรับ edit
     if (f==='mx') { mxTanks=[{chems:[{n:'',q:''}]}]; renderTanks(); try{ if(typeof srMxRefresh==='function') srMxRefresh(); }catch(e){} }
     if (f==='ld') { ldResetForm(); }
+    if (f==='st') { stReset(); }
   }
+  if (f==='ld' || f==='mx' || f==='st') { try { stkLoad(false); } catch(e) {} }
   document.getElementById('fw-'+f).classList.add('on');
 }
 function hideForm() {
@@ -1723,7 +1780,7 @@ function editRecord(id) {
   var pin = window.prompt('Admin PIN (Edit data):','');
   if (pin===null) return;
   if (pin!==ADMIN_PIN){toast('❌ Wrong PIN');return;}
-  var f = (rec.type==='ld') ? 'ld' : 'mx';
+  var f = (rec.type==='ld') ? 'ld' : (rec.type==='st' ? 'st' : 'mx');
   editId = id;
   editMode = true;
   showForm(f);
@@ -1731,7 +1788,7 @@ function editRecord(id) {
   // Show edit banner
   var banner=document.getElementById('edit-banner');
   if(banner){banner.style.display='block';document.getElementById('edit-id-label').textContent=id;}
-  if (f==='ld') populateLDForm(rec); else populateMXForm(rec);
+  if (f==='ld') populateLDForm(rec); else if (f==='st') populateSTForm(rec); else populateMXForm(rec);
   toast('✏️ Editing '+id);
 }
 
@@ -1877,7 +1934,7 @@ function cloudRead(cb) {
   window[cbName] = function(data) { cleanup(); cb((data&&data.ok)?data:null); };
   s.onerror = function() { cleanup(); cb(null); };
   // ★ ขอเฉพาะ MX-01 + LD-01 — backend ข้ามชีตอื่นทั้งหมด ทำให้ doGet เร็วพอสำหรับ timeout
-  s.src = SCRIPT_URL+'?action=getAll&sheets=MX-01,LD-01&callback='+cbName+'&t='+Date.now();
+  s.src = SCRIPT_URL+'?action=getAll&sheets=MX-01,LD-01,ST-01&callback='+cbName+'&t='+Date.now();
   document.head.appendChild(s);
 }
 function cloudWrite(payload) {
@@ -1927,9 +1984,15 @@ function cloudSync() {
             createdAt:r.createdAt||'',updatedAt:r.updatedAt||r.createdAt||''};
   });
   // ยิง POST เดียวทั้ง 2 ชีต — ลดจำนวน execution ครึ่งหนึ่ง และ heavy recalc ทำรอบเดียว
+  // ★ ST-01 — รับเข้าคลัง (Chemicals เป็น JSON [{n,q}])
+  var st = records.filter(function(r){return r.type==='st' && !r.cloudSynced;}).map(function(r){
+    return {id:r.id,date:normalizeDate(r.date)||r.date,ref:r.ref||'',receiver:r.receiver||'',approver:'',
+            chemicals:stChemArr(r),note:r.note||'',createdAt:r.createdAt||'',updatedAt:r.updatedAt||r.createdAt||''};
+  });
   var _push={};
   if (mx.length) _push['MX-01']=mx;
   if (ld.length) _push['LD-01']=ld;
+  if (st.length) _push['ST-01']=st;
   if (Object.keys(_push).length) cloudWrite({action:'appendMany',sheets:_push});
   // 2. Read cloud data (includes deletedIds from all devices)
   cloudRead(function(resp) {
@@ -1977,13 +2040,24 @@ function cloudSync() {
       r.updatedAt=r.updatedAt||r.UpdatedAt||'';
       cloud.push(r);
     });
+    // ★ ST-01 จากคลาวด์ (รับเข้าคลัง)
+    var hasStCloud = !!data['ST-01'];
+    (data['ST-01']||[]).forEach(function(r){
+      if (!(r.id||r.ID)) return;
+      r.id=r.id||r.ID; r.type='st';
+      r.date=normalizeDate(r.date||r.Date);
+      r.ref=r.ref||r.Ref||''; r.receiver=r.receiver||r.Receiver||''; r.note=r.note||r.Note||'';
+      r.allChems=stChemMap(safeJ(r.chemicals||r.Chemicals));
+      r.createdAt=r.createdAt||r.CreatedAt||''; r.updatedAt=r.updatedAt||r.UpdatedAt||'';
+      cloud.push(r);
+    });
     if (cloud.length===0) { setSyncUI(false); return; }
     // Retry delete: record ที่เคยกดลบแล้วแต่ยังค้างบน Google Sheet → ส่งคำสั่งลบซ้ำ
     // เลือกชีตปลายทางตามชนิดของ record (mx → MX-01, ld → LD-01)
     cloud.filter(function(r){ return deletedIds.indexOf(r.id) >= 0 && !_delRetried[r.id]; })
       .forEach(function(r){
         _delRetried[r.id]=true;
-        cloudJSONP({action:'delete',sheet:(r.type==='ld'?'LD-01':'MX-01'),id:r.id}, function(res){
+        cloudJSONP({action:'delete',sheet:recSheet(r),id:r.id}, function(res){
           if(res && res.ok) toast('🗑 '+r.id+' លុបពី Sheet (retry ok)');
         });
       });
@@ -1999,6 +2073,7 @@ function cloudSync() {
       if (cloudIds[r.id] || deletedIds.indexOf(r.id) >= 0) return false;
       // ถ้าคลาวด์ยังไม่รู้จัก LD-01 ห้ามดรอป LD ในเครื่อง (ไม่งั้นข้อมูลที่คีย์ไว้หายทันทีที่ sync)
       if (r.type==='ld' && !hasLdCloud) return true;
+      if (r.type==='st' && !hasStCloud) return true;
       return !r.cloudSynced;
     });
     // ถ้า cloud ส่ง allChems ว่างมาแต่ local มีข้อมูล → คงค่า local ไว้ (ใช้ทั้ง mx และ ld)
@@ -2058,6 +2133,7 @@ function cloudSync() {
     saveLocal();
     lastCloudN=cloud.length;
     renderAll();
+    try { stkLoad(false); } catch(e) {}
     setSyncUI(true);
   });
 }
@@ -2153,7 +2229,13 @@ function calcTotal(){
     box.style.background='rgba(46,204,154,.08)';box.style.border='1px solid rgba(46,204,154,.25)';
     box.className='calc';
     var h='<div style="font-size:10px;color:var(--teal);font-weight:700;margin-bottom:5px">សរុប All Tanks</div>';
-    keys.forEach(function(k){h+='<div class="crow"><span>'+k+'</span><span class="cval" style="color:var(--teal)">'+all[k].toFixed(2)+'</span></div>';});
+    var shortN=0;
+    keys.forEach(function(k){
+      var sr=stkRow(k), sh=sr&&stkStarted(sr)&&all[k]>sr.tr+1e-9; if(sh) shortN++;
+      h+='<div class="crow"><span>'+k+'</span><span class="cval" style="color:'+(sh?'var(--danger)':'var(--teal)')+'">'+all[k].toFixed(2)
+        +(sh?' <span style="font-size:10px;font-weight:400">(บนรถ '+stkFmt(sr.tr)+')</span>':'')+'</span></div>';
+    });
+    if(shortN) h+='<div style="font-size:11px;color:var(--danger);margin-top:5px">⚠️ บนรถมีไม่พอ '+shortN+' ชนิด — ยังบันทึกได้ (Sheet จะเป็นตัวแดง) ตรวจว่าลืมคีย์ LD-01 หรือไม่</div>';
     box.innerHTML=h;
   } else {box.style.display='none';}
 }
@@ -2185,8 +2267,14 @@ function renderLDChems(){
       +'<span style="font-size:10px;color:var(--muted)">Chemical #'+(i+1)+'</span>'
       +(ldChems.length>1?'<button class="rm" onclick="ldRemChem('+i+')">✕</button>':'')+'</div>';
     html+='<div onclick="openChem('+i+',\'ld\')" style="cursor:pointer"><input type="text" value="'+chemLabel(c.n)+'" placeholder="ជ្រើសសារធាតុ..." readonly style="cursor:pointer;margin-bottom:4px;color:'+(c.n?'var(--text)':'var(--faint)')+'"></div>';
-    html+='<div class="g2"><div><label>Qty ('+u+')</label><input type="number" step=".001" placeholder="0" value="'+(c.q||'')+'" oninput="ldChems['+i+'].q=this.value" onchange="ldChems['+i+'].q=this.value"></div>';
-    html+='<div><label>លើឡានឥឡូវ (บนรถตอนนี้)</label><input type="text" value="'+(have===null?'—':have.toFixed(2)+' '+u)+'" readonly style="color:var(--muted)"></div></div></div>';
+    html+='<div class="g2"><div><label>Qty ('+u+')</label><input type="number" step=".001" placeholder="0" value="'+(c.q||'')+'" oninput="ldChems['+i+'].q=this.value" onchange="ldChems['+i+'].q=this.value;renderLDChems()"></div>';
+    html+='<div><label>លើឡានឥឡូវ (บนรถตอนนี้)</label><input type="text" value="'+(have===null?'—':have.toFixed(2)+' '+u)+'" readonly style="color:var(--muted)"></div></div>';
+    var sr=c.n?stkRow(c.n):null, q=parseFloat(c.q)||0;
+    if(sr && stkStarted(sr)){
+      var over=q>sr.wh+1e-9;
+      html+='<div style="font-size:11px;margin-top:4px;color:'+(over?'var(--warn)':'var(--muted)')+'">📦 ในคลังตอนนี้ '+stkFmt(sr.wh)+' '+u+(over?' — ⚠️ เบิกเกินคลัง (ยังบันทึกได้)':'')+'</div>';
+    }
+    html+='</div>';
   });
   el.innerHTML=html;
   var cnt=document.getElementById('ld-chem-count');
@@ -2210,6 +2298,205 @@ function submitLD(){
     season:currentSeason,createdAt:new Date().toISOString()};
   handleSave(rec,'LD-01',{id:rec.id,date:rec.date,time:rec.time,loadedBy:rec.loadedBy,truck:rec.truck,allChems:rec.allChems,note:rec.note,createdAt:rec.createdAt});
   toast('✅ LD-01 '+(isEdit?'Updated!':'បានរក្សាទុក!')+' ('+rec.id+')');
+}
+
+// ═══════════════════════════════════════════════════════════
+// ST-01 — รับสารเข้าคลัง (บวกสต๊อกคลัง; ตัวเลขสต๊อกคำนวณที่ Google Sheet แท็บ STOCK)
+// ═══════════════════════════════════════════════════════════
+var stChems=[{n:'',q:''}];
+function recSheet(r){ return r.type==='ld'?'LD-01':(r.type==='st'?'ST-01':'MX-01'); }
+function stChemMap(v){
+  var ac={}, a=Array.isArray(v)?v:(v&&typeof v==='object'?Object.keys(v).map(function(k){ return {n:k,q:v[k]}; }):[]);
+  a.forEach(function(c){ var q=parseFloat(c&&c.q); if(c&&c.n&&q>0) ac[c.n]=(ac[c.n]||0)+q; });
+  return ac;
+}
+function stChemArr(r){ var ac=sanitizeAllChems(r.allChems||{}, LD_MAX); return Object.keys(ac).map(function(k){ return {n:k,q:ac[k]}; }); }
+function stReset(){
+  stChems=[{n:'',q:''}];
+  var d=document.getElementById('st-date'); if(d) d.value=todayISO();
+  ['st-recv','st-ref','st-note'].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=''; });
+  stRender();
+}
+function stAddChem(){ stChems.push({n:'',q:''}); stRender(); }
+function stRemChem(i){ stChems.splice(i,1); if(!stChems.length) stChems=[{n:'',q:''}]; stRender(); }
+function stRender(){
+  var el=document.getElementById('st-chem-rows'); if(!el) return;
+  var html='';
+  stChems.forEach(function(c,i){
+    var u=(CHEMS.find(function(x){return x.n===c.n;})||{u:'—'}).u, sr=c.n?stkRow(c.n):null;
+    html+='<div class="cr"><div style="display:flex;justify-content:space-between;margin-bottom:4px">'
+      +'<span style="font-size:10px;color:var(--muted)">Chemical #'+(i+1)+'</span>'
+      +(stChems.length>1?'<button class="rm" onclick="stRemChem('+i+')">✕</button>':'')+'</div>';
+    html+='<div onclick="openChem('+i+',\'st\')" style="cursor:pointer"><input type="text" value="'+chemLabel(c.n)+'" placeholder="ជ្រើសសារធាតុ..." readonly style="cursor:pointer;margin-bottom:4px;color:'+(c.n?'var(--text)':'var(--faint)')+'"></div>';
+    html+='<div class="g2"><div><label>Qty ('+u+')</label><input type="number" step=".001" placeholder="0" value="'+(c.q||'')+'" oninput="stChems['+i+'].q=this.value" onchange="stChems['+i+'].q=this.value"></div>';
+    html+='<div><label>ในคลังตอนนี้</label><input type="text" value="'+(sr&&stkStarted(sr)?stkFmt(sr.wh)+' '+u:'—')+'" readonly style="color:var(--muted)"></div></div></div>';
+  });
+  el.innerHTML=html;
+  var cnt=document.getElementById('st-chem-count'); if(cnt) cnt.textContent=stChems.filter(function(c){return c.n;}).length+' ชนิด';
+}
+function populateSTForm(rec){
+  document.getElementById('st-date').value=rec.date||todayISO();
+  document.getElementById('st-recv').value=rec.receiver||'';
+  document.getElementById('st-ref').value=rec.ref||'';
+  document.getElementById('st-note').value=rec.note||'';
+  var ac=sanitizeAllChems(rec.allChems||{}, LD_MAX);
+  stChems=Object.keys(ac).map(function(k){ return {n:k,q:ac[k]}; });
+  if(!stChems.length) stChems=[{n:'',q:''}];
+  stRender();
+}
+function submitST(){
+  if (editId) { var _c=records.find(function(r){return r.id===editId;}); if(!_c||_c.type!=='st'){ editId=null; editMode=false; } }
+  var ac={};
+  stChems.forEach(function(c){ var q=parseFloat(c.q); if(c.n&&q>0) ac[c.n]=(ac[c.n]||0)+q; });
+  if(!Object.keys(ac).length){ toast('❌ ใส่สารเคมีและปริมาณอย่างน้อย 1 ชนิด'); return; }
+  var isEdit=!!editId;
+  var rec={id:uid('ST'),type:'st',
+    date:document.getElementById('st-date').value||todayISO(),
+    receiver:document.getElementById('st-recv').value.trim(),
+    ref:document.getElementById('st-ref').value.trim(),
+    note:document.getElementById('st-note').value.trim(),
+    allChems:ac, season:currentSeason, createdAt:new Date().toISOString()};
+  var chems=Object.keys(ac).map(function(k){ return {n:k,q:ac[k]}; });
+  handleSave(rec,'ST-01',{id:rec.id,date:rec.date,ref:rec.ref,receiver:rec.receiver,approver:'',chemicals:chems,note:rec.note,createdAt:rec.createdAt});
+  toast('✅ ST-01 '+(isEdit?'แก้ไขแล้ว':'บันทึกรับเข้าแล้ว')+' ('+rec.id+')');
+  setTimeout(function(){ try{ stkLoad(true); }catch(e){} }, 9000);
+}
+
+// ═══════════════════════════════════════════════════════════
+// STOCK — ดึงจาก Apps Script (action=getStock) ซึ่งคำนวณจากแท็บ STOCK + LD-01/MX-01/ST-01
+// ═══════════════════════════════════════════════════════════
+var STK_KEY='mf_stock';
+var stkData=(function(){ try{ var v=JSON.parse(localStorage.getItem(STK_KEY)||'null'); return v&&Array.isArray(v.rows)?v:null; }catch(e){ return null; } })();
+var _stkBusy=false, _stkAt=0;
+function stkEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function stkFmt(v){ if(v===null||v===undefined||v==='') return '—'; var n=Math.round(parseFloat(v)*1000)/1000; return isNaN(n)?'—':String(n); }
+function stkRow(n){ if(!stkData) return null; for(var i=0;i<stkData.rows.length;i++) if(stkData.rows[i].n===n) return stkData.rows[i]; return null; }
+function stkStarted(r){ return !!(r && r.cd && r.wh!==null && r.wh!==undefined && r.wh!==''); }
+function stkHasData(){ return !!(stkData && stkData.rows.some(stkStarted)); }
+function stkLoad(force, cb){
+  if(_stkBusy){ if(cb) cb(); return; }
+  if(!force && Date.now()-_stkAt<180000){ if(cb) cb(); return; }
+  if(!navigator.onLine || !USE_CLOUD){ stkRender(); if(cb) cb(); return; }
+  _stkBusy=true;
+  var info=document.getElementById('stk-info'); if(info && force) info.textContent='⏳ กำลังดึงข้อมูลสต๊อกจาก Google Sheet…';
+  cloudJSONP({action:'getStock'}, function(res){
+    _stkBusy=false;
+    if(res && res.ok && Array.isArray(res.rows)){
+      stkData={at:res.at, rows:res.rows, marks:res.shortMarks||0, fetched:Date.now()}; _stkAt=Date.now();
+      try{ localStorage.setItem(STK_KEY, JSON.stringify(stkData)); }catch(e){}
+    } else if(force) toast('⚠️ ดึงสต๊อกไม่สำเร็จ — แสดงข้อมูลล่าสุดในเครื่อง');
+    stkRender(); renderTruckStock();
+    try{ if(document.getElementById('fw-ld').classList.contains('on')) renderLDChems(); }catch(e){}
+    try{ if(document.getElementById('fw-st').classList.contains('on')) stRender(); }catch(e){}
+    try{ if(document.getElementById('fw-mx').classList.contains('on')) calcTotal(); }catch(e){}
+    if(cb) cb();
+  });
+}
+function stkOpen(){ showForm('stk'); stkRender(); stkLoad(true); }
+function stkGoReceive(){ document.getElementById('fw-stk').classList.remove('on'); showForm('st'); }
+function stkBadge(){
+  var b=document.getElementById('stk-home-badge'); if(!b) return;
+  if(!stkHasData()){ b.textContent='STOCK'; return; }
+  var neg=stkData.rows.filter(function(r){ return stkStarted(r)&&(r.wh<-1e-9||r.tr<-1e-9); }).length;
+  b.textContent=neg?'STOCK · ติดลบ '+neg:'STOCK';
+}
+function stkHomeHtml(){
+  var rows=stkData.rows.filter(stkStarted);
+  var neg=rows.filter(function(r){ return r.wh<-1e-9||r.tr<-1e-9; });
+  var dif=rows.filter(function(r){ return (r.dw!==null&&Math.abs(r.dw)>1e-9)||(r.dt!==null&&Math.abs(r.dt)>1e-9); });
+  var onTruck=rows.filter(function(r){ return Math.abs(r.tr)>1e-9; }).sort(function(a,b){ return b.tr-a.tr; });
+  var h='<div class="sec">📦 ស្តុក (สต๊อกสารเคมี)</div><div class="card" style="margin-bottom:13px;padding:11px 13px;cursor:pointer" onclick="stkOpen()">'
+    +'<div style="font-size:10px;color:var(--muted);margin-bottom:7px">ข้อมูล '+stkEsc(stkData.at||'')+' · '+rows.length+' สารที่นับแล้ว · กดเพื่อดูทั้งหมด</div>';
+  if(neg.length) h+='<div style="font-size:12px;color:var(--danger);font-weight:700;margin-bottom:4px">⚠️ ติดลบ '+neg.length+' ชนิด: '+neg.slice(0,4).map(function(r){ return stkEsc(chemLabel(r.n)); }).join(', ')+(neg.length>4?' …':'')+'</div>';
+  if(dif.length) h+='<div style="font-size:12px;color:var(--warn);margin-bottom:4px">มีผลต่างจากการนับ '+dif.length+' ชนิด</div>';
+  h+='<div style="font-size:11px;color:var(--muted);margin:4px 0 2px">🚚 บนรถตอนนี้</div>';
+  if(!onTruck.length) h+='<div style="font-size:12px;color:var(--muted)">— ไม่มีสารบนรถ —</div>';
+  onTruck.slice(0,8).forEach(function(r){
+    h+='<div style="display:flex;justify-content:space-between;font-size:12px;padding:2px 0;border-bottom:1px dotted var(--bdr)"><span>'+stkEsc(chemLabel(r.n))+'</span><span class="'+(r.tr<-1e-9?'stk-neg':'')+'" style="font-weight:800">'+stkFmt(r.tr)+' '+stkEsc(r.u)+'</span></div>';
+  });
+  return h+'</div>';
+}
+function stkRender(){
+  var list=document.getElementById('stk-list'), info=document.getElementById('stk-info');
+  stkBadge();
+  if(!list) return;
+  if(!stkData){ if(info) info.textContent=navigator.onLine?'⏳ กำลังโหลด…':'📵 ออฟไลน์ และยังไม่เคยโหลดข้อมูลสต๊อก'; list.innerHTML=''; return; }
+  var started=stkData.rows.filter(stkStarted).length;
+  if(info) info.innerHTML='ข้อมูลจาก Google Sheet แท็บ <b>STOCK</b> · คำนวณเมื่อ '+stkEsc(stkData.at||'-')+(navigator.onLine?'':' · 📵 ออฟไลน์ (ข้อมูลล่าสุดในเครื่อง)')
+    +'<br>นับแล้ว '+started+' / '+stkData.rows.length+' สาร'+(stkData.marks?' · <span class="stk-neg">MX ที่ผสมเกินบนรถ '+stkData.marks+' ช่อง</span>':'');
+  var q=String((document.getElementById('stk-q')||{}).value||'').toLowerCase().trim();
+  var all=(document.getElementById('stk-all')||{}).checked;
+  var rows=stkData.rows.filter(function(r){ return (all||stkStarted(r)) && (!q || String(r.n).toLowerCase().indexOf(q)>=0 || chemLabel(r.n).toLowerCase().indexOf(q)>=0); });
+  if(!started && !all){
+    list.innerHTML='<div class="card" style="font-size:12px;line-height:1.6">ยังไม่ได้เริ่มนับสต๊อก<br>เปิด Google Sheet แท็บ <b>STOCK</b> แล้วกรอก <b>นับตั้งต้น-คลัง</b>, <b>นับตั้งต้น-บนรถ</b> และ <b>วันที่นับ</b> ของสารแต่ละตัว จากนั้นกด 🔄 ดึงข้อมูลใหม่</div>';
+    return;
+  }
+  var h='<table class="stk-t"><tr><th>สาร</th><th>คงคลัง</th><th>บนรถ</th><th>ผลต่าง<br>คลัง / รถ</th></tr>';
+  rows.forEach(function(r){
+    var on=stkStarted(r), neg=function(v){ return v!==null&&v!==undefined&&v<-1e-9; }, nz=function(v){ return v!==null&&v!==undefined&&Math.abs(v)>1e-9; };
+    h+='<tr><td><b>'+stkEsc(chemLabel(r.n))+'</b><div style="font-size:10px;color:var(--muted)">'+(on?'นับ '+stkEsc(r.cd)+' · รับ '+stkFmt(r.recv)+' · เบิก '+stkFmt(r.ld)+' · ผสม '+stkFmt(r.mx):'ยังไม่เริ่มนับ')+'</div></td>'
+      +'<td class="'+(on&&neg(r.wh)?'stk-neg':'')+'">'+(on?stkFmt(r.wh)+' '+stkEsc(r.u):'—')+'</td>'
+      +'<td class="'+(on&&neg(r.tr)?'stk-neg':'')+'">'+(on?stkFmt(r.tr)+' '+stkEsc(r.u):'—')+'</td>'
+      +'<td><span class="'+(nz(r.dw)?'stk-neg':'')+'">'+(on&&r.dw!==null?stkFmt(r.dw):'—')+'</span> / <span class="'+(nz(r.dt)?'stk-neg':'')+'">'+(on&&r.dt!==null?stkFmt(r.dt):'—')+'</span></td></tr>';
+  });
+  list.innerHTML=h+'</table>'+(rows.length?'':'<div style="text-align:center;color:var(--muted);font-size:12px;padding:14px">ไม่พบสาร</div>');
+}
+// ---------- รายงาน PNG ----------
+var _stkPng=false;
+function stkReportHtml(){
+  var rows=stkData.rows.filter(stkStarted);
+  var neg=rows.filter(function(r){ return r.wh<-1e-9||r.tr<-1e-9; }).length;
+  var dif=rows.filter(function(r){ return (r.dw!==null&&Math.abs(r.dw)>1e-9)||(r.dt!==null&&Math.abs(r.dt)>1e-9); }).length;
+  var now=new Date(), ts=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes());
+  var cell='padding:4px 5px;border:1px solid #c9d6ce;text-align:right;font-size:11px', th=cell+';background:#1a3d26;color:#fff;font-weight:700;text-align:center';
+  var red=function(v){ return v!==null&&v!==undefined&&v<-1e-9?';color:#d93025;font-weight:800':''; }, redNz=function(v){ return v!==null&&v!==undefined&&Math.abs(v)>1e-9?';color:#d93025;font-weight:800':''; };
+  var h='<div style="width:820px;padding:24px;background:#fff;color:#111;font-family:Sarabun,Arial,sans-serif">'
+    +'<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #1a3d26;padding-bottom:8px;margin-bottom:10px">'
+    +'<div><div style="font-size:20px;font-weight:800;color:#1a3d26">Mega Farm · รายงานสต๊อกสารเคมี</div><div style="font-size:12px;color:#555">คงคลัง และ สารบนรถ (รวมทุกคัน)</div></div>'
+    +'<div style="text-align:right;font-size:11px;color:#555">ออกรายงาน '+ts+'<br>ข้อมูลคำนวณ '+stkEsc(stkData.at||'-')+'</div></div>'
+    +'<table style="width:100%;border-collapse:collapse"><tr>'
+    +['สาร','หน่วย','วันที่นับ','ตั้งต้นคลัง','รับเข้า','เบิกขึ้นรถ','คงคลัง','ตั้งต้นรถ','ใช้ผสม','บนรถ','ผลต่างคลัง','ผลต่างรถ'].map(function(x){ return '<th style="'+th+'">'+x+'</th>'; }).join('')+'</tr>';
+  rows.forEach(function(r,i){
+    var bg=i%2?'#f4f8f5':'#fff';
+    h+='<tr style="background:'+bg+'"><td style="'+cell+';text-align:left;font-weight:700">'+stkEsc(chemLabel(r.n))+'</td><td style="'+cell+';text-align:center">'+stkEsc(r.u)+'</td><td style="'+cell+';text-align:center">'+stkEsc(r.cd)+'</td>'
+      +'<td style="'+cell+'">'+stkFmt(r.c0w===null?0:r.c0w)+'</td><td style="'+cell+'">'+stkFmt(r.recv)+'</td><td style="'+cell+'">'+stkFmt(r.ld)+'</td>'
+      +'<td style="'+cell+red(r.wh)+';font-weight:800">'+stkFmt(r.wh)+'</td>'
+      +'<td style="'+cell+'">'+stkFmt(r.c0t===null?0:r.c0t)+'</td><td style="'+cell+'">'+stkFmt(r.mx)+'</td>'
+      +'<td style="'+cell+red(r.tr)+';font-weight:800">'+stkFmt(r.tr)+'</td>'
+      +'<td style="'+cell+redNz(r.dw)+'">'+(r.dw===null?'—':stkFmt(r.dw))+'</td><td style="'+cell+redNz(r.dt)+'">'+(r.dt===null?'—':stkFmt(r.dt))+'</td></tr>';
+  });
+  h+='</table><div style="margin-top:10px;font-size:12px;color:#333">สรุป: นับแล้ว '+rows.length+' สาร'
+    +(neg?' · <b style="color:#d93025">ติดลบ '+neg+' ชนิด</b>':' · ไม่มีรายการติดลบ')
+    +(dif?' · <b style="color:#d93025">มีผลต่างจากการนับ '+dif+' ชนิด</b>':'')
+    +(stkData.marks?' · MX-01 ที่ผสมเกินกว่าบนรถ '+stkData.marks+' ช่อง':'')+'</div>'
+    +'<div style="margin-top:4px;font-size:10px;color:#777">คงคลัง = ตั้งต้นคลัง + รับเข้า − เบิกขึ้นรถ · บนรถ = ตั้งต้นรถ + เบิกขึ้นรถ − ใช้ผสม · ผลต่าง = นับจริง − ระบบ</div></div>';
+  return h;
+}
+function stkReport(){
+  if(_stkPng) return;
+  if(!stkHasData()){ toast('ยังไม่มีสารที่เริ่มนับ — กรอกยอดตั้งต้นในแท็บ STOCK ก่อน'); return; }
+  var btn=document.getElementById('stk-png-btn'), old=btn.innerHTML, host=null;
+  function busy(on){ _stkPng=on; btn.disabled=on; btn.innerHTML=on?'⏳ กำลังสร้าง…':old; }
+  busy(true);
+  p3LoadScript(P3_LIBS.h2c,function(){ return !!window.html2canvas; }).then(function(){
+    host=document.createElement('div'); host.style.cssText='position:fixed;left:-10000px;top:0';
+    host.innerHTML=stkReportHtml(); document.body.appendChild(host);
+    return (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(function(){
+      return window.html2canvas(host.firstChild,{scale:2,backgroundColor:'#fff',useCORS:true,logging:false}); });
+  }).then(function(canvas){
+    return new Promise(function(res,rej){ canvas.toBlob(function(b){ b?res(b):rej(new Error('encode')); },'image/png'); });
+  }).then(function(blob){
+    busy(false);
+    var name='Stock_'+todayISO()+'.png', file=new File([blob],name,{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      return navigator.share({files:[file],title:'รายงานสต๊อกสารเคมี '+todayISO()}).then(function(){ toast('✅ แชร์รูปแล้ว'); },function(e){
+        if(e&&e.name==='AbortError') return; p3DownloadBlob(blob,name); });
+    }
+    p3DownloadBlob(blob,name);
+  }).catch(function(e){
+    busy(false);
+    toast(e&&(e.message==='load'||e.message==='timeout')?'⚠️ โหลดตัวสร้างรูปไม่ได้ — ต้องออนไลน์ครั้งแรก':'❌ สร้างรายงานไม่สำเร็จ');
+  }).then(function(){ if(host&&host.parentNode) host.parentNode.removeChild(host); });
 }
 
 // คงเหลือบนรถ — {start, stock, loaded, used}
@@ -2247,6 +2534,7 @@ function truckStock(){
 
 function renderTruckStock(){
   var el=document.getElementById('truck-stock'); if(!el) return;
+  if(stkHasData()){ el.innerHTML=stkHomeHtml(); stkBadge(); return; }
   var ts=truckStock();
   var names=Object.keys(ts.stock).filter(function(n){ return Math.abs(ts.stock[n])>0.001; });
   if(!names.length){ el.innerHTML=''; return; }
@@ -2332,6 +2620,7 @@ function filterChems(){buildChemList(document.getElementById('chem-search').valu
 function buildChemList(q){
   var cur='';
   if(curChemForm==='ld'){ if(ldChems[curChemIdx]) cur=ldChems[curChemIdx].n; }
+  else if(curChemForm==='st'){ if(stChems[curChemIdx]) cur=stChems[curChemIdx].n; }
   else if(mxTanks[curTankIdx]&&mxTanks[curTankIdx].chems[curChemIdx]) cur=mxTanks[curTankIdx].chems[curChemIdx].n;
   var list=q?CHEMS.filter(function(c){return c.n.toLowerCase().indexOf(q)>=0||c.t.toLowerCase().indexOf(q)>=0;}):CHEMS;
   var html=list.map(function(c){
@@ -2342,6 +2631,10 @@ function buildChemList(q){
   document.getElementById('chem-list').innerHTML=html;
 }
 function selectChem(name){
+  if(curChemForm==='st'){
+    if(stChems[curChemIdx]) stChems[curChemIdx].n=name;
+    stRender(); closeChem(); return;
+  }
   if(curChemForm==='ld'){
     if(ldChems[curChemIdx]) ldChems[curChemIdx].n=name;
     renderLDChems();
@@ -2437,7 +2730,7 @@ function buildChemDetail(r) {
 function renderHist(){
   var el=document.getElementById('hist-list');
   if(!el)return;
-  var list=records.filter(function(r){return r.type==='mx'||r.type==='ld';});
+  var list=records.filter(function(r){return r.type==='mx'||r.type==='ld'||r.type==='st';});
   if(!list.length){el.innerHTML='<div style="text-align:center;color:var(--muted);padding:35px 0;font-size:12px">No records yet</div>';return;}
   el.innerHTML=list.slice().sort(function(a,b){
     var da=a.createdAt||a.date||'';
@@ -2447,12 +2740,12 @@ function renderHist(){
     var expanded = expandedIds[r.id];
     var detail   = expanded ? buildChemDetail(r) : '';
     var arrow    = expanded ? '\u25B2' : '\u25BC';
-    var isLd     = r.type==='ld';
+    var isLd     = r.type==='ld', isSt = r.type==='st';
     return '<div class="card" id="hc-'+r.id+'">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">'
-        + '<span style="font-size:12px;font-weight:700">'+(isLd?'\uD83D\uDE9A':'\u2697\uFE0F')+' '+r.id+'</span>'
+        + '<span style="font-size:12px;font-weight:700">'+(isSt?'\uD83D\uDCE5':(isLd?'\uD83D\uDE9A':'\u2697\uFE0F'))+' '+r.id+'</span>'
         + '<div style="display:flex;gap:6px;align-items:center">'
-          + '<span class="badge" style="background:rgba(0,0,0,.08);color:'+(isLd?'var(--blue)':'var(--teal)')+'">'+(isLd?'LD':'MX')+'</span>'
+          + '<span class="badge" style="background:rgba(0,0,0,.08);color:'+(isSt?'var(--acc)':(isLd?'var(--blue)':'var(--teal)'))+'">'+(isSt?'ST':(isLd?'LD':'MX'))+'</span>'
           + '<button onclick="event.stopPropagation();editRecord(\''+r.id+'\')" style="font-size:10px;background:var(--blue);color:#fff;border:none;border-radius:6px;padding:3px 7px;cursor:pointer">\u270F\uFE0F</button>'
           + '<button class="delbtn" onclick="event.stopPropagation();deleteRecord(\''+r.id+'\')" style="font-size:10px">\uD83D\uDD10</button>'
         + '</div>'
@@ -2464,6 +2757,8 @@ function renderHist(){
         + (r.mixer?' \u00b7 \uD83D\uDC64 '+r.mixer:'')
         + (r.loadedBy?' \u00b7 \uD83D\uDC64 '+r.loadedBy:'')
         + (r.truck?' \u00b7 \uD83D\uDE9A '+r.truck:'')
+        + (isSt&&r.receiver?' \u00b7 \uD83D\uDC64 '+r.receiver:'')
+        + (isSt&&r.ref?' \u00b7 #'+r.ref:'')
         + (r.sprayer?' \u00b7 \uD83D\uDE81 '+r.sprayer:'')
         + (r.tanks?' \u00b7 '+r.tanks.length+'\u1790\u1784':'')
       + '</div>'
@@ -2479,7 +2774,7 @@ function renderHist(){
 function deleteRecord(id){
   var rec=records.find(function(r){return r.id===id;});
   if(!rec)return;
-  var sheetName=(rec.type==='ld')?'LD-01':'MX-01';
+  var sheetName=recSheet(rec);
   var pin=window.prompt('Admin PIN required\nបញ្ចូល PIN (Enter PIN):','');
   if(pin===null)return;
   if(pin!==ADMIN_PIN){toast('❌ PIN មិនត្រូវ (Wrong PIN)');return;}
