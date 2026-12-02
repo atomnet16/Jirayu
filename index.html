@@ -265,6 +265,11 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
 .stk-t th{font-size:10px;color:var(--muted);font-weight:700}
 .stk-t td:first-child,.stk-t th:first-child{text-align:left}
 .stk-neg{color:var(--danger);font-weight:800}
+.fs-tab{flex:1;padding:9px 4px;border-radius:9px;font-size:13px;font-weight:800;cursor:pointer}
+.fs-c{border:1px solid var(--bdr);border-radius:10px;padding:8px;margin-bottom:8px;background:rgba(255,255,255,.5)}
+.fs-g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:6px}
+.fs-sec{font-size:14px;font-weight:800;margin:16px 0 6px;color:var(--acc)}
+.fs-chip{padding:8px 11px;border-radius:16px;font-size:12px;font-weight:700;cursor:pointer;margin:0 6px 6px 0}
 .sr-btn{flex:1;min-width:110px;border:none;border-radius:9px;padding:12px 8px;font-size:13px;font-weight:800;color:#fff;cursor:pointer}
 .sr-btn.ghost{background:rgba(255,255,255,.5);color:var(--danger);border:1.5px solid rgba(192,48,42,.35)}
 .sr-filter{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px}
@@ -392,6 +397,12 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
       <div class="fk">ចំការ P3</div>
       <div class="fe">บันทึกแปลง P3 (Pivot 3)</div>
       <span class="badge" id="p3-home-badge" style="background:rgba(26,107,54,.15);color:var(--acc)">PL-01</span>
+    </div>
+    <div class="fcard" onclick="fsOpen()">
+      <div style="width:78px;height:78px;display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:2px">🔍</div>
+      <div class="fk">ត្រួតពិនិត្យចម្ការ</div>
+      <div class="fe">ตรวจแปลง (Field Scouting)</div>
+      <span class="badge" id="fs-home-badge" style="background:rgba(26,107,54,.15);color:var(--acc)">FS-01</span>
     </div>
     <div class="fcard" onclick="stkOpen()">
       <div style="width:78px;height:78px;display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:2px">📦</div>
@@ -568,6 +579,20 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
   </div>
   <div class="grp"><label>Note</label><input type="text" id="ld-note" placeholder="..."></div>
   <button class="sbtn" style="background:var(--blue)" onclick="submitLD()">✓ រក្សាទីក (บันทึกขึ้นรถ)</button>
+</div>
+
+<div class="fw" id="fw-fs">
+  <div class="fhdr">
+    <button class="back" onclick="hideForm()">← ត្រឡប់</button>
+    <div class="ftitle">🔍 ត្រួតពិនិត្យចម្ការ (ตรวจแปลง)</div>
+    <span class="badge" style="background:rgba(26,107,54,.15);color:var(--acc)">FS-01</span>
+  </div>
+  <div style="display:flex;gap:6px;margin-bottom:8px">
+    <button type="button" class="fs-tab" id="fs-tab-form" onclick="fsMode('form')">✏️ กรอกใบตรวจ</button>
+    <button type="button" class="fs-tab" id="fs-tab-list" onclick="fsMode('list')">📋 รายการที่บันทึก</button>
+  </div>
+  <div id="fs-formwrap"></div>
+  <div id="fs-listwrap" style="display:none"></div>
 </div>
 
 <div class="fw" id="fw-st">
@@ -1468,7 +1493,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.55.p3+lb+cu+stk'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.56.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -2363,6 +2388,311 @@ function submitST(){
 }
 
 // ═══════════════════════════════════════════════════════════
+// FS-01 — Field Scouting Record (ตรวจแปลง): กรอกในแอป → ซิงก์ Google Sheet แท็บ FS-01 → Export PNG
+// ═══════════════════════════════════════════════════════════
+var FS_KEY='mf_fs', FS_DEL_KEY='mf_fs_deleted', FS_WHO_KEY='mf_fs_who';
+function fsLoad(k){ try{ var a=JSON.parse(localStorage.getItem(k)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+var fsRecs=fsLoad(FS_KEY), fsDeleted=fsLoad(FS_DEL_KEY), fsCur=null, fsEditId=null, fsMode_='form', _fsPng=false;
+function fsPersist(){ try{ localStorage.setItem(FS_KEY,JSON.stringify(fsRecs)); localStorage.setItem(FS_DEL_KEY,JSON.stringify(fsDeleted)); }catch(e){ toast('⚠️ เก็บข้อมูลในเครื่องไม่ได้'); } }
+function fsFind(id){ for(var i=0;i<fsRecs.length;i++) if(fsRecs[i].id===id) return fsRecs[i]; return null; }
+var FS_PESTS=[['faw','Fall armyworm / FAW (ដង្កូវហ្វង់)'],['borer','Stem / ear borer (ដង្កូវចោះដើម / ផ្លែ)'],['aphids','Aphids (ចៃរុក្ខជាតិ)'],['thrips','Thrips (ទ្រិប)'],['other','Other (ផ្សេងៗ)']];
+var FS_WEEDS=[['grass','Grasses (ស្មៅស្លឹកតូច)'],['broad','Broadleaf (ស្មៅស្លឹកធំ)'],['sedge','Sedges / Other (ស្មៅកក់ / ផ្សេងៗ)']];
+var FS_SEV=['','Low','Medium','High'];
+var FS_SOIL=[['dry','Dry (ស្ងួត)'],['adequate','Adequate (សមស្រប)'],['wet','Wet (សើមខ្លាំង)'],['waterlogged','Waterlogged (ទឹកដក់)']];
+var FS_CROP=[['normal','Normal (ធម្មតា)'],['wilting','Wilting (ស្វិត)'],['yellowing','Yellowing (ស្លឹកលឿង)'],['uneven','Uneven (លូតលាស់មិនស្មើ)']];
+var FS_PRI=[['normal','Normal (ធម្មតា)'],['monitor','Monitor (តាមដាន)'],['urgent','Urgent (បន្ទាន់)']];
+function fsNew(){
+  var who={}; try{ who=JSON.parse(localStorage.getItem(FS_WHO_KEY)||'{}')||{}; }catch(e){}
+  return {id:null,date:todayISO(),time:nowHM(),plot:'',lead:who.lead||'',inspector:who.inspector||'',plants:'',stage:'',dae:'',
+    pests:FS_PESTS.map(function(p){ return {k:p[0],name:'',live:'',dmg:'',sev:'',note:''}; }),
+    weeds:FS_WEEDS.map(function(w){ return {k:w[0],name:'',cover:'',note:''}; }),
+    dis:[{name:'',pct:'',sev:'',note:''},{name:'',pct:'',sev:'',note:''}], lab:'',
+    soil:'',vwc:'',depth:'',crop:'',nutr:'',findings:'',action:'',priority:'',assigned:'',due:'',photo:'',next:'',sign:'',signImg:''};
+}
+function fsOpen(){ showForm('fs'); fsEditId=null; fsCur=fsNew(); fsMode('form'); window.scrollTo(0,0); fsPull(function(){ if(fsMode_==='list') fsRenderList(); }); }
+function fsMode(m){
+  fsMode_=m;
+  var f=document.getElementById('fs-formwrap'), l=document.getElementById('fs-listwrap'); if(!f||!l) return;
+  f.style.display=m==='form'?'':'none'; l.style.display=m==='list'?'':'none';
+  [['form','fs-tab-form'],['list','fs-tab-list']].forEach(function(x){
+    var b=document.getElementById(x[1]); if(!b) return; var on=m===x[0];
+    b.style.cssText=on?'background:#1b5e3a;color:#fff;border:1.5px solid #1b5e3a':'background:#fff;color:#6b7c72;border:1.5px solid #cfd8d3';
+  });
+  if(m==='form') fsRenderForm(); else { fsRenderList(); fsPull(function(){ if(fsMode_==='list') fsRenderList(); }); }
+}
+function fsPlotPicked(p){ if(fsCur){ fsCur.plot=p; var e=document.getElementById('fs-plot'); if(e) e.value=p; } }
+function fsSet(k,v){ fsCur[k]=v; if(k==='dae') fsStageSuggest(); }
+function fsSetP(i,f,v){ fsCur.pests[i][f]=v; }
+function fsSetW(i,f,v){ fsCur.weeds[i][f]=v; }
+function fsSetD(i,f,v){ fsCur.dis[i][f]=v; }
+function fsAddDis(){ fsCur.dis.push({name:'',pct:'',sev:'',note:''}); fsRenderForm(); }
+function fsRemDis(i){ fsCur.dis.splice(i,1); if(!fsCur.dis.length) fsCur.dis.push({name:'',pct:'',sev:'',note:''}); fsRenderForm(); }
+function fsPick(k,v){ fsCur[k]=fsCur[k]===v?'':v; fsRenderForm(); }
+function fsStageSuggest(){
+  var d=parseFloat(fsCur.dae), s=''; if(isNaN(d)) return;
+  try{ s=P3Core.stage(d+4); }catch(e){}
+  var el=document.getElementById('fs-stage'); if(!s||!el) return;
+  if(!fsCur.stage || fsCur.stage===fsCur._auto){ fsCur.stage=s; fsCur._auto=s; el.value=s; }
+}
+function fsGps(){
+  if(!navigator.geolocation){ toast('เครื่องนี้ดึงพิกัดไม่ได้'); return; }
+  toast('⏳ กำลังหาพิกัด…');
+  navigator.geolocation.getCurrentPosition(function(p){
+    var t='GPS '+p.coords.latitude.toFixed(6)+', '+p.coords.longitude.toFixed(6)+(p.coords.accuracy?' (±'+Math.round(p.coords.accuracy)+' m)':'');
+    fsCur.photo=(fsCur.photo?fsCur.photo+' · ':'')+t;
+    var e=document.getElementById('fs-photo'); if(e) e.value=fsCur.photo; toast('📍 ใส่พิกัดแล้ว');
+  },function(){ toast('ดึงพิกัดไม่สำเร็จ — เปิดสิทธิ์ตำแหน่งหรือพิมพ์เอง'); },{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+}
+// ---- ฟอร์มกรอก ----
+function fsIn(id,val,oc,extra){ return '<input type="text" id="'+id+'" value="'+stkEsc(val)+'" oninput="'+oc+'" '+(extra||'')+'>'; }
+function fsNum(val,oc,ph){ return '<input type="number" inputmode="decimal" min="0" max="100" step="any" value="'+stkEsc(val)+'" placeholder="'+(ph||'%')+'" oninput="'+oc+'">'; }
+function fsSevSel(val,oc){ return '<select onchange="'+oc+'">'+FS_SEV.map(function(s){ return '<option value="'+s+'"'+(s===val?' selected':'')+'>'+(s||'—')+'</option>'; }).join('')+'</select>'; }
+function fsChips(k,list){
+  return list.map(function(x){ var on=fsCur[k]===x[0];
+    return '<button type="button" class="fs-chip" style="'+(on?'background:#1b5e3a;color:#fff;border:1.5px solid #1b5e3a':'background:#fff;color:#33463b;border:1.5px solid #cfd8d3')+'" onclick="fsPick(\''+k+'\',\''+x[0]+'\')">'+(on?'✓ ':'')+stkEsc(x[1])+'</button>'; }).join('');
+}
+function fsRenderForm(){
+  var c=fsCur, el=document.getElementById('fs-formwrap'); if(!el) return;
+  var h='';
+  if(fsEditId) h+='<div style="background:rgba(240,180,41,.18);border-radius:10px;padding:8px 12px;font-size:12px;margin-bottom:10px">✏️ กำลังแก้ไข <b>'+stkEsc(fsEditId)+'</b> · <span style="text-decoration:underline;cursor:pointer" onclick="fsEditId=null;fsCur=fsNew();fsRenderForm()">ยกเลิกการแก้ไข</span></div>';
+  h+='<div class="grp"><label>Plot ID (លេខប្លង់)</label><div onclick="openPlot(\'fs-plot\')" style="cursor:pointer"><input type="text" id="fs-plot" value="'+stkEsc(c.plot)+'" placeholder="แตะเพื่อเลือกแปลง" readonly style="cursor:pointer"></div></div>'
+   +'<div class="g2"><div class="grp"><label>Date (កាលបរិច្ឆេទ)</label><input type="date" value="'+stkEsc(c.date)+'" oninput="fsSet(\'date\',this.value)"></div>'
+   +'<div class="grp"><label>Time (ម៉ោង)</label><input type="time" value="'+stkEsc(c.time)+'" oninput="fsSet(\'time\',this.value)"></div></div>'
+   +'<div class="g2"><div class="grp"><label>Plot lead (អ្នកទទួលខុសត្រូវប្លង់)</label>'+fsIn('fs-lead',c.lead,"fsSet('lead',this.value)")+'</div>'
+   +'<div class="grp"><label>Inspector (អ្នកត្រួតពិនិត្យ)</label>'+fsIn('fs-insp',c.inspector,"fsSet('inspector',this.value)")+'</div></div>'
+   +'<div class="g2"><div class="grp"><label>Plants (ចំនួនដើម) / Points</label>'+fsIn('fs-plants',c.plants,"fsSet('plants',this.value)",'placeholder="เช่น 100 / 5"')+'</div>'
+   +'<div class="grp"><label>DAE (ថ្ងៃក្រោយដុះ)</label><input type="number" inputmode="numeric" id="fs-dae" value="'+stkEsc(c.dae)+'" oninput="fsSet(\'dae\',this.value)"></div></div>'
+   +'<div class="grp"><label>V/R Stage (ដំណាក់កាលលូតលាស់) — ใส่ DAE แล้วแนะนำให้ แก้เองได้</label>'+fsIn('fs-stage',c.stage,"fsSet('stage',this.value)",'placeholder="เช่น V4"')+'</div>';
+  h+='<div class="fs-sec">01 Insect Pests (សត្វល្អិតចង្រៃ)</div>';
+  FS_PESTS.forEach(function(p,i){ var r=c.pests[i];
+    h+='<div class="fs-c"><b style="font-size:12px">'+stkEsc(p[1])+'</b>'
+      +(p[0]==='other'?'<input type="text" value="'+stkEsc(r.name)+'" placeholder="ชื่อ / Name" oninput="fsSetP('+i+',\'name\',this.value)" style="margin-top:4px">':'')
+      +'<div class="fs-g3"><div><label>Live %</label>'+fsNum(r.live,'fsSetP('+i+',\'live\',this.value)')+'</div>'
+      +'<div><label>Damage %</label>'+fsNum(r.dmg,'fsSetP('+i+',\'dmg\',this.value)')+'</div>'
+      +'<div><label>Severity</label>'+fsSevSel(r.sev,'fsSetP('+i+',\'sev\',this.value)')+'</div></div>'
+      +'<input type="text" value="'+stkEsc(r.note)+'" placeholder="Location / ទីតាំង" oninput="fsSetP('+i+',\'note\',this.value)" style="margin-top:6px"></div>'; });
+  h+='<div class="fs-sec">02 Weeds (ស្មៅចង្រៃ)</div>';
+  FS_WEEDS.forEach(function(w,i){ var r=c.weeds[i];
+    h+='<div class="fs-c"><b style="font-size:12px">'+stkEsc(w[1])+'</b>'
+      +'<input type="text" value="'+stkEsc(r.name)+'" placeholder="ชื่อวัชพืช / Weed name" oninput="fsSetW('+i+',\'name\',this.value)" style="margin-top:4px">'
+      +'<div class="g2" style="margin-top:6px"><div><label>Ground cover (%)</label>'+fsNum(r.cover,'fsSetW('+i+',\'cover\',this.value)')+'</div>'
+      +'<div><label>Location / Notes</label><input type="text" value="'+stkEsc(r.note)+'" oninput="fsSetW('+i+',\'note\',this.value)"></div></div></div>'; });
+  h+='<div class="fs-sec">03 Diseases (ជំងឺដំណាំ)</div>';
+  c.dis.forEach(function(d,i){
+    h+='<div class="fs-c"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:12px">Disease / Symptoms #'+(i+1)+'</b>'+(c.dis.length>1?'<button type="button" class="rm" onclick="fsRemDis('+i+')">✕</button>':'')+'</div>'
+      +'<input type="text" value="'+stkEsc(d.name)+'" placeholder="ชื่อโรค / อาการ" oninput="fsSetD('+i+',\'name\',this.value)" style="margin-top:4px">'
+      +'<div class="g2" style="margin-top:6px"><div><label>Affected plants (%)</label>'+fsNum(d.pct,'fsSetD('+i+',\'pct\',this.value)')+'</div><div><label>Severity</label>'+fsSevSel(d.sev,'fsSetD('+i+',\'sev\',this.value)')+'</div></div>'
+      +'<input type="text" value="'+stkEsc(d.note)+'" placeholder="Location / ទីតាំង" oninput="fsSetD('+i+',\'note\',this.value)" style="margin-top:6px"></div>'; });
+  h+='<button type="button" class="abtn" style="color:var(--acc)" onclick="fsAddDis()">+ เพิ่มโรค</button>'
+    +'<div class="grp" style="margin-top:8px"><label>Laboratory result, if available (លទ្ធផលមន្ទីរពិសោធន៍)</label>'+fsIn('fs-lab',c.lab,"fsSet('lab',this.value)")+'</div>';
+  h+='<div class="fs-sec">04 Soil Moisture &amp; Crop Condition (សំណើមដី និងស្ថានភាពដំណាំ)</div>'
+    +'<div class="grp"><label>Soil moisture (សំណើមដី)</label>'+fsChips('soil',FS_SOIL)+'</div>'
+    +'<div class="g2"><div class="grp"><label>VWC (%)</label>'+fsNum(c.vwc,"fsSet('vwc',this.value)")+'</div><div class="grp"><label>Depth (cm)</label><input type="number" inputmode="decimal" min="0" step="any" value="'+stkEsc(c.depth)+'" oninput="fsSet(\'depth\',this.value)"></div></div>'
+    +'<div class="grp"><label>Crop condition (ស្ថានភាពដំណាំ)</label>'+fsChips('crop',FS_CROP)+'</div>'
+    +'<div class="grp"><label>Nutrient deficiency / Other (កង្វះសារធាតុចិញ្ចឹម / ផ្សេងៗ)</label>'+fsIn('fs-nutr',c.nutr,"fsSet('nutr',this.value)")+'</div>';
+  h+='<div class="fs-sec">05 Findings &amp; Actions (បញ្ហាដែលបានរកឃើញ និងវិធានការ)</div>'
+    +'<div class="grp"><label>Findings / Location (បញ្ហាដែលបានរកឃើញ / ទីតាំង)</label><textarea rows="2" oninput="fsSet(\'findings\',this.value)">'+stkEsc(c.findings)+'</textarea></div>'
+    +'<div class="grp"><label>Recommended action (វិធានការដែលបានណែនាំ)</label><textarea rows="2" oninput="fsSet(\'action\',this.value)">'+stkEsc(c.action)+'</textarea></div>'
+    +'<div class="grp"><label>Priority (អាទិភាព)</label>'+fsChips('priority',FS_PRI)+'</div>'
+    +'<div class="g2"><div class="grp"><label>Assigned to (អ្នកអនុវត្ត)</label>'+fsIn('fs-assigned',c.assigned,"fsSet('assigned',this.value)")+'</div><div class="grp"><label>Due (កាលកំណត់)</label><input type="date" value="'+stkEsc(c.due)+'" oninput="fsSet(\'due\',this.value)"></div></div>'
+    +'<div class="grp"><label>Photo / GPS (រូបថត / GPS)</label><div style="display:flex;gap:6px"><input type="text" id="fs-photo" value="'+stkEsc(c.photo)+'" oninput="fsSet(\'photo\',this.value)" placeholder="เลขรูป / พิกัด" style="flex:1"><button type="button" class="stk-b" style="flex:0 0 auto;min-width:0;background:var(--blue);padding:8px 12px" onclick="fsGps()">📍 พิกัด</button></div></div>'
+    +'<div class="grp"><label>Next visit (ថ្ងៃត្រួតពិនិត្យបន្ទាប់)</label><input type="date" value="'+stkEsc(c.next)+'" oninput="fsSet(\'next\',this.value)"></div>'
+    +'<div class="grp"><label>Signature (ហត្ថលេខា) — พิมพ์ชื่อ และ/หรือเซ็นด้วยนิ้ว</label>'+fsIn('fs-sign',c.sign,"fsSet('sign',this.value)")
+    +'<canvas id="fs-sigpad" width="320" height="100" style="width:100%;max-width:320px;height:100px;border:1.5px dashed #9fb3a7;border-radius:8px;background:#fff;touch-action:none;margin-top:6px"></canvas>'
+    +'<button type="button" class="abtn" style="color:var(--danger)" onclick="fsSigClear()">ล้างลายเซ็น</button></div>';
+  h+='<div style="font-size:10.5px;color:var(--muted);margin:6px 0">Sampling: 5 points × 20 plants = 100 plants/plot · % = plants affected ÷ inspected × 100 · ว่าง = N/A, 0 = ไม่พบ</div>'
+    +'<button class="sbtn" style="background:var(--acc)" onclick="fsSave()">✓ '+(fsEditId?'บันทึกการแก้ไข':'บันทึกใบตรวจ')+'</button>'
+    +'<div style="display:flex;gap:6px;margin-top:8px"><button type="button" class="stk-b" style="background:var(--teal)" onclick="fsExport(\'cur\')">📷 PNG ใบนี้</button><button type="button" class="stk-b" style="background:#6b7c72" onclick="fsExport(\'blank\')">📄 ฟอร์มเปล่า PNG</button></div>';
+  el.innerHTML=h; fsSigInit();
+}
+// ---- แผ่นเซ็นชื่อ ----
+function fsSigInit(){
+  var cv=document.getElementById('fs-sigpad'); if(!cv) return;
+  var ctx=cv.getContext('2d'); ctx.lineWidth=2.2; ctx.lineCap='round'; ctx.strokeStyle='#111';
+  if(fsCur.signImg){ var im=new Image(); im.onload=function(){ ctx.drawImage(im,0,0,cv.width,cv.height); }; im.src=fsCur.signImg; }
+  var draw=false, moved=false;
+  function pos(e){ var r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]; }
+  cv.onpointerdown=function(e){ draw=true; moved=false; var p=pos(e); ctx.beginPath(); ctx.moveTo(p[0],p[1]); try{ cv.setPointerCapture(e.pointerId); }catch(x){} e.preventDefault(); };
+  cv.onpointermove=function(e){ if(!draw) return; var p=pos(e); ctx.lineTo(p[0],p[1]); ctx.stroke(); moved=true; e.preventDefault(); };
+  var end=function(){ if(!draw) return; draw=false; if(moved) fsCur.signImg=cv.toDataURL('image/png'); };
+  cv.onpointerup=end; cv.onpointercancel=end;
+}
+function fsSigClear(){ fsCur.signImg=''; var cv=document.getElementById('fs-sigpad'); if(cv) cv.getContext('2d').clearRect(0,0,cv.width,cv.height); }
+// ---- บันทึก / ตรวจ ----
+function fsPct(v){ if(v===''||v==null) return true; var n=parseFloat(v); return !isNaN(n)&&n>=0&&n<=100; }
+function fsValidate(r){
+  if(!String(r.plot||'').trim()) return 'เลือก Plot ID';
+  if(!r.date) return 'ใส่วันที่';
+  if(!String(r.inspector||'').trim()) return 'ใส่ชื่อผู้ตรวจ (Inspector)';
+  for(var i=0;i<r.pests.length;i++){ var p=r.pests[i]; if(!fsPct(p.live)||!fsPct(p.dmg)) return 'ศัตรูพืช '+FS_PESTS[i][0]+': % ต้องอยู่ระหว่าง 0–100'; }
+  for(i=0;i<r.weeds.length;i++) if(!fsPct(r.weeds[i].cover)) return 'วัชพืช: % ต้องอยู่ระหว่าง 0–100';
+  for(i=0;i<r.dis.length;i++) if(!fsPct(r.dis[i].pct)) return 'โรค: % ต้องอยู่ระหว่าง 0–100';
+  if(!fsPct(r.vwc)) return 'VWC ต้องอยู่ระหว่าง 0–100';
+  if(r.depth!==''&&(isNaN(parseFloat(r.depth))||parseFloat(r.depth)<0)) return 'Depth ต้องเป็นตัวเลข ≥ 0';
+  return '';
+}
+function fsTrim(r){
+  ['plot','lead','inspector','plants','stage','dae','lab','vwc','depth','nutr','findings','action','assigned','photo','sign'].forEach(function(k){ r[k]=String(r[k]==null?'':r[k]).trim(); });
+  r.pests.forEach(function(p){ p.name=String(p.name||'').trim(); p.note=String(p.note||'').trim(); });
+  r.weeds.forEach(function(w){ w.name=String(w.name||'').trim(); w.note=String(w.note||'').trim(); });
+  r.dis=r.dis.filter(function(d,i){ return String(d.name||'').trim()||d.pct!==''||d.note||d.sev||i<2; }).map(function(d){ d.name=String(d.name||'').trim(); d.note=String(d.note||'').trim(); return d; });
+}
+function fsSave(){
+  var r=JSON.parse(JSON.stringify(fsCur)); delete r._auto;
+  var err=fsValidate(r); if(err){ toast('❌ '+err); return; }
+  fsTrim(r);
+  var now=new Date().toISOString(), old=fsEditId?fsFind(fsEditId):null;
+  r.id=old?old.id:uid('FS'); r.createdAt=old?old.createdAt:now; r.updatedAt=now; r.editCount=old?((old.editCount||0)+1):0;
+  if(old) fsRecs[fsRecs.indexOf(old)]=r; else fsRecs.push(r);
+  try{ localStorage.setItem(FS_WHO_KEY,JSON.stringify({lead:r.lead,inspector:r.inspector})); }catch(e){}
+  fsPersist(); fsCloudPush(r);
+  toast('✅ '+(old?'แก้ไขแล้ว':'บันทึกแล้ว')+' ('+r.id+')');
+  fsEditId=null; fsCur=fsNew(); fsMode('list');
+}
+// ---- รายการ ----
+function fsRenderList(){
+  var el=document.getElementById('fs-listwrap'); if(!el) return;
+  var q=String((document.getElementById('fs-q')||{}).value||'').toLowerCase().trim();
+  var list=fsRecs.filter(function(r){ return !q||String(r.plot).toLowerCase().indexOf(q)>=0||String(r.inspector).toLowerCase().indexOf(q)>=0; })
+    .sort(function(a,b){ var x=(a.date||'')+(a.time||''), y=(b.date||'')+(b.time||''); return x<y?1:x>y?-1:0; });
+  var h='<input type="text" id="fs-q" placeholder="ค้นหาแปลง / ผู้ตรวจ…" value="'+stkEsc(q)+'" oninput="fsRenderList();var e=document.getElementById(\'fs-q\');e.focus();e.setSelectionRange(e.value.length,e.value.length)" style="margin-bottom:8px">';
+  if(!list.length) h+='<div class="card" style="text-align:center;color:var(--muted);font-size:13px">ยังไม่มีใบตรวจ</div>';
+  list.slice(0,60).forEach(function(r){
+    var mx=0; r.pests.forEach(function(p){ var v=Math.max(parseFloat(p.live)||0,parseFloat(p.dmg)||0); if(v>mx) mx=v; });
+    var pri=r.priority?(r.priority==='urgent'?'🔴 Urgent':r.priority==='monitor'?'🟡 Monitor':'🟢 Normal'):'';
+    h+='<div class="sr-card"><div class="sr-top"><b>📍 '+stkEsc(r.plot)+'</b><span class="sr-sub">'+stkEsc(srFmtDate(r.date))+(r.time?' · '+stkEsc(r.time):'')+' · '+stkEsc(r.inspector)+(r.editCount?' · แก้ '+r.editCount+' ครั้ง':'')+'</span></div>'
+      +'<div class="sr-sub" style="margin:4px 0">'+stkEsc(r.id)+(r.stage?' · '+stkEsc(r.stage):'')+(r.dae!==''&&r.dae!=null?' · DAE '+stkEsc(r.dae):'')+' · ศัตรูพืชสูงสุด '+mx+'%'+(pri?' · '+pri:'')+'</div>'
+      +(r.findings?'<div style="font-size:12px;margin-bottom:4px">'+stkEsc(r.findings)+'</div>':'')
+      +'<div class="sr-btns"><button class="sr-btn ghost" onclick="fsEdit(\''+r.id+'\')">✏️ แก้ไข</button><button class="sr-btn ghost" onclick="fsExport(\''+r.id+'\')">📷 PNG</button><button class="sr-btn ghost" onclick="fsDelete(\''+r.id+'\')">🗑 ลบ</button></div></div>'; });
+  el.innerHTML=h;
+}
+function fsEdit(id){
+  var r=fsFind(id); if(!r) return;
+  if(srDayDiff(r.date,todayISO())>7){   // แก้ใบเก่ากว่า 7 วัน ต้องใส่ PIN
+    var pin=window.prompt('Admin PIN (แก้ '+id+' วันที่ '+srFmtDate(r.date)+'):',''); if(pin===null) return;
+    if(pin!==ADMIN_PIN){ toast('❌ Wrong PIN'); return; }
+  }
+  fsEditId=id; fsCur=JSON.parse(JSON.stringify(r)); fsMode('form'); window.scrollTo(0,0);
+}
+function fsDelete(id){
+  var r=fsFind(id); if(!r) return;
+  var pin=window.prompt('Admin PIN (ลบ '+id+'):',''); if(pin===null) return;
+  if(pin!==ADMIN_PIN){ toast('❌ Wrong PIN'); return; }
+  if(!window.confirm('ลบใบตรวจ '+id+' ('+srFmtDate(r.date)+' · '+r.plot+') ?\nลบแล้วกู้คืนไม่ได้')) return;
+  fsRecs=fsRecs.filter(function(x){ return x.id!==id; });
+  if(fsDeleted.indexOf(id)<0) fsDeleted.push(id);
+  fsPersist(); fsCloudDelete(id); fsRenderList(); toast('🗑 ลบแล้ว ('+id+')');
+}
+// ---- ซิงก์ Google Sheet ----
+function fsCloudOk(){ return USE_CLOUD && navigator.onLine; }
+function fsCloudPush(r){ if(fsCloudOk()) cloudWrite({action:'upsertFS',record:r}); }
+function fsCloudDelete(id){ if(fsCloudOk()) cloudWrite({action:'deleteFS',id:id}); }
+function fsPull(cb){
+  if(!fsCloudOk()){ if(cb) cb(); return; }
+  cloudJSONP({action:'getFS'}, function(res){
+    if(res && res.ok && Array.isArray(res.data)){
+      (res.deletedIds||[]).forEach(function(id){ if(fsDeleted.indexOf(id)<0) fsDeleted.push(id); });
+      fsRecs=fsRecs.filter(function(r){ return fsDeleted.indexOf(r.id)<0; });
+      var byId={}; fsRecs.forEach(function(r){ byId[r.id]=r; });
+      res.data.forEach(function(c){
+        if(!c||!c.id||fsDeleted.indexOf(c.id)>=0) return;
+        var l=byId[c.id];
+        if(!l) fsRecs.push(c);
+        else if(String(c.updatedAt||'')>String(l.updatedAt||'')) fsRecs[fsRecs.indexOf(l)]=c;
+        else if(String(c.updatedAt||'')<String(l.updatedAt||'')) fsCloudPush(l);
+      });
+      var ids={}; res.data.forEach(function(c){ if(c&&c.id) ids[c.id]=1; });
+      fsRecs.forEach(function(l){ if(!ids[l.id]) fsCloudPush(l); });
+      fsPersist();
+    }
+    if(cb) cb();
+  });
+}
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState!=='visible') return;
+  var f=document.getElementById('fw-fs'); if(!f||!f.classList.contains('on')||fsMode_!=='list') return;
+  fsPull(function(){ if(fsMode_==='list') fsRenderList(); });
+});
+// ---- Export PNG (หน้าตาตามฟอร์มกระดาษ) ----
+function fsPngCss(){
+  return '<style>.fsp{width:800px;background:#fff;color:#111;padding:28px 32px;font-family:Arial,"Noto Sans Khmer","Noto Sans Thai",sans-serif;font-size:12px;box-sizing:border-box}'
+   +'.fsp *{box-sizing:border-box}.fsp small{display:block;font-weight:bold;font-size:12px}.fsp h1{font-size:22px;margin:6px 0 2px}.fsp .sub{font-size:11px;margin-bottom:10px}'
+   +'.fsp h2{font-size:13px;margin:14px 0 4px}.fsp table{width:100%;border-collapse:collapse;margin-bottom:4px}'
+   +'.fsp td,.fsp th{border:1px solid #333;padding:5px 6px;vertical-align:top;text-align:left}.fsp th{background:#eef1f4;font-weight:bold;font-size:11px}'
+   +'.fsp td.lbl{width:35%;background:#fafafa;font-weight:bold;font-size:11px}.fsp .blank{height:22px}.fsp .box{display:inline-block;margin-right:10px;white-space:nowrap}'
+   +'.fsp .box span{display:inline-block;width:11px;height:11px;border:1px solid #222;margin-right:4px;vertical-align:-1px}.fsp .box span.on{background:#222}'
+   +'.fsp .foot{font-size:9.5px;line-height:1.4;margin-top:10px}.fsp .fields td{font-size:11px}.fsp .v{font-size:12px;font-weight:normal;white-space:pre-wrap}</style>';
+}
+function fsBoxes(list,sel){ return list.map(function(x){ return '<span class="box"><span'+(sel===x[0]?' class="on"':'')+'></span>'+stkEsc(x[1])+'</span>'; }).join(''); }
+function fsPngHtml(r){
+  r=r||{}; var E=function(v){ return stkEsc(v==null?'':v); };
+  var pests=r.pests||[], weeds=r.weeds||[], dis=(r.dis&&r.dis.length?r.dis:[{},{}]); while(dis.length<2) dis.push({});
+  var P=function(i){ return pests[i]||{}; }, W=function(i){ return weeds[i]||{}; };
+  var pestRow=function(i){ var p=P(i), nm=FS_PESTS[i][1]; if(i===4) nm='Other (ផ្សេងៗ): '+(p.name?E(p.name):'______________'); else nm=E(nm);
+    return '<tr><td>'+nm+'</td><td class="blank v">'+E(p.live)+'</td><td class="v">'+E(p.dmg)+'</td><td class="v">'+E((p.sev||'')+(p.sev&&p.note?' / ':'')+(p.note||''))+'</td></tr>'; };
+  var weedRow=function(i){ var w=W(i); return '<tr><td>'+E(FS_WEEDS[i][1])+': '+(w.name?E(w.name):'____________')+'</td><td class="blank v">'+E(w.cover)+'</td><td class="v">'+E(w.note)+'</td></tr>'; };
+  var h=fsPngCss()+'<div class="fsp">'
+   +'<div class="top"><small>MEGA FARM CAMBODIA / CROP MANAGEMENT (ការគ្រប់គ្រងដំណាំ)</small><h1>Field Scouting Record (កំណត់ត្រាត្រួតពិនិត្យចម្ការ)</h1>'
+   +'<div class="sub">Every 2 days (រៀងរាល់ ២ ថ្ងៃ) | One form per plot per visit (មួយសន្លឹកសម្រាប់មួយប្លង់ក្នុងមួយលើក)</div></div>'
+   +'<table class="fields"><tr><td class="lbl">Plot ID (លេខប្លង់)</td><td class="blank v">'+E(r.plot)+'</td><td class="lbl">Plot lead (អ្នកទទួលខុសត្រូវប្លង់)</td><td class="blank v">'+E(r.lead)+'</td></tr>'
+   +'<tr><td class="lbl">Date (កាលបរិច្ឆេទ)</td><td class="blank v">'+E(r.date?srFmtDate(r.date):'')+'</td><td class="lbl">Inspector (អ្នកត្រួតពិនិត្យ)</td><td class="blank v">'+E(r.inspector)+'</td></tr>'
+   +'<tr><td class="lbl">Time (ម៉ោង)</td><td class="blank v">'+E(r.time)+'</td><td class="lbl">Plants (ចំនួនដើម) / Points (ចំនួនចំណុច)</td><td class="blank v">'+E(r.plants)+'</td></tr>'
+   +'<tr><td class="lbl">V/R Stage (ដំណាក់កាលលូតលាស់)</td><td class="blank v">'+E(r.stage)+'</td><td class="lbl">DAE (ថ្ងៃក្រោយដុះ)</td><td class="blank v">'+E(r.dae)+'</td></tr></table>'
+   +'<h2>01 Insect Pests (សត្វល្អិតចង្រៃ)</h2><table><tr><th style="width:30%">Pest type (ប្រភេទសត្វល្អិត)</th><th>Live pests (% plants) (មានសត្វល្អិត)</th><th>Damage (% plants) (ដើមរងការបំផ្លាញ)</th><th>Severity / Location (កម្រិត / ទីតាំង)</th></tr>'
+   +[0,1,2,3,4].map(pestRow).join('')+'</table>'
+   +'<h2>02 Weeds (ស្មៅចង្រៃ)</h2><table><tr><th style="width:30%">Weed type / Name (ប្រភេទ / ឈ្មោះស្មៅ)</th><th>Ground cover (%) (ផ្ទៃដីគ្របដណ្តប់)</th><th>Location / Notes (ទីតាំង / កំណត់សម្គាល់)</th></tr>'
+   +[0,1,2].map(weedRow).join('')+'</table>'
+   +'<h2>03 Diseases (ជំងឺដំណាំ)</h2><table><tr><th style="width:40%">Disease / Symptoms (ជំងឺ / រោគសញ្ញា)</th><th>Affected plants (%) (ដើមមានរោគសញ្ញា)</th><th>Severity / Location (កម្រិត / ទីតាំង)</th></tr>'
+   +dis.map(function(d){ return '<tr><td class="blank v">'+E(d.name)+'</td><td class="v">'+E(d.pct)+'</td><td class="v">'+E((d.sev||'')+(d.sev&&d.note?' / ':'')+(d.note||''))+'</td></tr>'; }).join('')+'</table>'
+   +'<table><tr><td class="lbl" style="width:45%">Laboratory result, if available (លទ្ធផលមន្ទីរពិសោធន៍ បើមាន)</td><td class="blank v">'+E(r.lab)+'</td></tr></table>'
+   +'<h2>04 Soil Moisture &amp; Crop Condition (សំណើមដី និងស្ថានភាពដំណាំ)</h2><table><tr><td style="width:55%"><b>Soil moisture (សំណើមដី):</b><br>'
+   +fsBoxes(FS_SOIL.slice(0,2),r.soil)+'<br>'+fsBoxes(FS_SOIL.slice(2),r.soil)+'</td><td><b>VWC (សំណើមដីតាមមាន):</b> '+(r.vwc!==undefined&&r.vwc!==''?'<span class="v">'+E(r.vwc)+'</span>':'________')+' %<br><br><b>Depth (ជម្រៅ):</b> '+(r.depth!==undefined&&r.depth!==''?'<span class="v">'+E(r.depth)+'</span>':'________')+' cm</td></tr>'
+   +'<tr><td><b>Crop condition (ស្ថានភាពដំណាំ):</b><br>'+fsBoxes(FS_CROP.slice(0,2),r.crop)+'<br>'+fsBoxes(FS_CROP.slice(2),r.crop)+'</td>'
+   +'<td><b>Nutrient deficiency / Other (កង្វះសារធាតុចិញ្ចឹម / ផ្សេងៗ):</b><br><br>'+(r.nutr?'<span class="v">'+E(r.nutr)+'</span>':'______________________________')+'</td></tr></table>'
+   +'<h2>05 Findings &amp; Actions (បញ្ហាដែលបានរកឃើញ និងវិធានការដោះស្រាយ)</h2><table class="fields">'
+   +'<tr><td class="lbl">Findings / Location (បញ្ហាដែលបានរកឃើញ / ទីតាំង)</td><td class="blank v">'+E(r.findings)+'</td></tr>'
+   +'<tr><td class="lbl">Recommended action (វិធានការដែលបានណែនាំ)</td><td class="blank v" style="height:40px">'+E(r.action)+'</td></tr>'
+   +'<tr><td class="lbl">Priority (អាទិភាព)</td><td>'+fsBoxes(FS_PRI,r.priority)+'</td></tr>'
+   +'<tr><td class="lbl">Assigned to (អ្នកអនុវត្ត)</td><td class="blank v">'+E(r.assigned)+'</td></tr>'
+   +'<tr><td class="lbl">Due (កាលកំណត់)</td><td class="blank v">'+E(r.due?srFmtDate(r.due):'')+'</td></tr>'
+   +'<tr><td class="lbl">Photo / GPS (រូបថត / GPS)</td><td class="blank v">'+E(r.photo)+'</td></tr>'
+   +'<tr><td class="lbl">Next visit (ថ្ងៃត្រួតពិនិត្យបន្ទាប់)</td><td class="blank v">'+E(r.next?srFmtDate(r.next):'')+'</td></tr>'
+   +'<tr><td class="lbl">Signature (ហត្ថលេខា)</td><td class="blank v" style="height:40px">'+(r.signImg?'<img src="'+r.signImg+'" style="height:34px;vertical-align:middle;margin-right:8px">':'')+E(r.sign)+'</td></tr></table>'
+   +'<div class="foot">Sampling (ការយកសាកល្បង): 5 points × 20 plants = 100 plants/plot (៥ ចំណុច × ២០ ដើម = ១០០ ដើម/ប្លង់).<br>'
+   +'Live pests, damage or disease (%) = plants with pests, damage or symptoms ÷ inspected plants × 100 (ភាគរយ = ចំនួនដើមដែលមានសត្វល្អិត ស្នាមបំផ្លាញ ឬរោគសញ្ញា ÷ ចំនួនដើមដែលបានពិនិត្យ × ១០០).<br>'
+   +'Severity (កម្រិតធ្ងន់ធ្ងរ): Low (ទាប) / Medium (មធ្យម) / High (ខ្ពស់). 0 = None found (មិនឃើញ); N/A = Not checked (មិនបានពិនិត្យ).</div></div>';
+  return h;
+}
+// which: 'cur' = ฟอร์มที่กำลังกรอก · 'blank' = ฟอร์มเปล่า · FS-xxxx = ใบที่บันทึกแล้ว
+function fsExport(which){
+  if(_fsPng) return;
+  var r=null, tag='Blank';
+  if(which==='cur'){ r=JSON.parse(JSON.stringify(fsCur)); delete r._auto; tag=(r.plot||'Plot').replace(/[\\\/:*?"<>| ]+/g,'-')+'_'+(r.date||todayISO()); }
+  else if(which!=='blank'){ r=fsFind(which); if(!r) return; tag=String(r.plot).replace(/[\\\/:*?"<>| ]+/g,'-')+'_'+r.date; }
+  _fsPng=true; toast('⏳ กำลังสร้างรูป…');
+  var host=null;
+  p3LoadScript(P3_LIBS.h2c,function(){ return !!window.html2canvas; }).then(function(){
+    host=document.createElement('div'); host.style.cssText='position:fixed;left:-10000px;top:0;background:#fff';
+    host.innerHTML=fsPngHtml(r); document.body.appendChild(host);
+    return (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(function(){ return new Promise(function(res){ setTimeout(res,120); }); }).then(function(){
+      return window.html2canvas(host.lastChild,{scale:2,backgroundColor:'#fff',useCORS:true,logging:false}); });
+  }).then(function(canvas){
+    return new Promise(function(res,rej){ canvas.toBlob(function(b){ b?res(b):rej(new Error('encode')); },'image/png'); });
+  }).then(function(blob){
+    _fsPng=false;
+    var name='FieldScouting_'+tag+'.png', file=new File([blob],name,{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      return navigator.share({files:[file],title:'Field Scouting '+tag}).then(function(){ toast('✅ แชร์รูปแล้ว'); },function(e){
+        if(e&&e.name==='AbortError') return; p3DownloadBlob(blob,name); });
+    }
+    p3DownloadBlob(blob,name);
+  }).catch(function(e){
+    _fsPng=false;
+    toast(e&&(e.message==='load'||e.message==='timeout')?'⚠️ โหลดตัวสร้างรูปไม่ได้ — ต้องออนไลน์ครั้งแรก':'❌ สร้างรูปไม่สำเร็จ');
+  }).then(function(){ if(host&&host.parentNode) host.parentNode.removeChild(host); });
+}
+
+// ═══════════════════════════════════════════════════════════
 // STOCK — ดึงจาก Apps Script (action=getStock) ซึ่งคำนวณจากแท็บ STOCK + LD-01/MX-01/ST-01
 // ═══════════════════════════════════════════════════════════
 var STK_KEY='mf_stock';
@@ -2686,6 +3016,7 @@ function selectPlot(p,isNew){
   if(curPlotTarget==='sr-plot' && typeof srPlotChanged==='function') srPlotChanged();
   if(curPlotTarget==='mx-plot' && typeof srMxRefresh==='function') { try{ srMxRefresh(); }catch(e){} }
   if(String(curPlotTarget).indexOf('lb-plot-')===0 && typeof lbPlotPicked==='function') lbPlotPicked(curPlotTarget,p);
+  if(curPlotTarget==='fs-plot' && typeof fsPlotPicked==='function') fsPlotPicked(p);
 }
 
 // ═══════════════════════════════════════════════════════════
