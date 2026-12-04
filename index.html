@@ -1485,7 +1485,11 @@ var PLOTS = ['Pivot 1','Pivot 2','Pivot 3','Pivot 4','Pivot 5/1','Pivot 5/2','Pi
 // ═══════════════════════════════════════════════════════════
 // STATE
 // ═══════════════════════════════════════════════════════════
+var OLD_RECORD_KEYS = ['chemRecords','chem_records','megafarm_records'];
+var _saveFailed = false;
 var records = restoreLegacyST(loadLocal());
+// คืนพื้นที่ตั้งแต่เปิดแอป: ย้ายข้อมูลจากคีย์เก่า (ถ้ายังไม่มี mf_records) แล้วลบสำเนาซ้ำ
+(function(){ try { if (!localStorage.getItem('mf_records') && records.length) localStorage.setItem('mf_records', JSON.stringify(records)); } catch(e) {} dropOldRecordCopies(); })();
 // STOCK_INIT: ปริมาณตั้งต้นจาก Google Sheet [{chemical,unit,snapQty,snapDate}]
 // ว่าง = fallback ใช้ CHEMS[].s + WAREHOUSE_START (hardcode) เหมือนเดิม
 var mxTanks = [{chems:[{n:'',q:''}]}];
@@ -1493,7 +1497,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.58.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.59.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -1620,11 +1624,26 @@ function restoreLegacyLD(arr) {
   } catch(e) {}
   return arr;
 }
+// เก็บชุดเดียว (mf_records) — เดิมเก็บซ้ำ 4 คีย์จนพื้นที่ในมือถือเต็ม
+// ลบสำเนาซ้ำ เฉพาะเมื่อ mf_records มีข้อมูลอยู่แล้ว (ไม่งั้นสำเนาอาจเป็นข้อมูลชุดเดียวที่เหลือ)
+function dropOldRecordCopies() {
+  try {
+    var main = localStorage.getItem('mf_records');
+    if (main && main.length > 2) OLD_RECORD_KEYS.forEach(function(k){ localStorage.removeItem(k); });
+  } catch(e) {}
+}
 function saveLocal() {
   var d = JSON.stringify(records);
-  ['mf_records','chemRecords','chem_records','megafarm_records'].forEach(function(k){
-    try { localStorage.setItem(k,d); } catch(e) {}
-  });
+  dropOldRecordCopies();   // คืนพื้นที่ก่อนเขียน
+  try {
+    localStorage.setItem('mf_records', d);
+    dropOldRecordCopies();
+    _saveFailed = false;
+  } catch(e) {
+    if (!_saveFailed) setTimeout(function(){ toast('⚠️ เก็บข้อมูลในเครื่องไม่ได้ — อย่าปิดแอป ให้ต่อเน็ตเพื่อส่งขึ้น Sheet'); }, 2500);
+    _saveFailed = true;
+  }
+  return !_saveFailed;
 }
 function uid(p) { return p+'-'+Math.random().toString(36).slice(2,7).toUpperCase(); }
 function todayISO() {
@@ -2254,7 +2273,7 @@ function auBanner(show){
   if(!b){
     b=document.createElement('div'); b.id='au-banner';
     b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:400;background:#1A6B36;color:#fff;font-size:12px;font-weight:700;padding:7px 14px;border-radius:999px;box-shadow:0 3px 12px rgba(0,0,0,.25);white-space:nowrap;cursor:pointer';
-    b.onclick=function(){ if(auIdle()){ auReload(); } else toast('จะอัปเดตเองเมื่อบันทึกเสร็จและกลับหน้า Home'); };
+    b.onclick=function(){ if(auIdle()){ if(saveLocal()) auReload(); } else toast('จะอัปเดตเองเมื่อบันทึกเสร็จและกลับหน้า Home'); };
     document.body.appendChild(b);
   }
   b.textContent='🔄 มีเวอร์ชันใหม่ — จะอัปเดตเมื่อกลับหน้า Home'; b.style.display='block';
@@ -2265,7 +2284,9 @@ function auApply(){
   if(tried===_auNew){ auBanner(false); return; }          // รีโหลดแล้วแต่ยังได้ตัวเก่า → ไม่วนรีโหลดซ้ำ
   if(!auIdle()){ auBanner(true); return; }
   _auApplying=true; auBanner(false);
-  try{ saveLocal(); }catch(e){}
+  // ถ้าเก็บลงเครื่องไม่ได้ ห้ามรีโหลด — รายการที่ยังอยู่ในหน่วยความจำจะหาย
+  var saved=false; try{ saved=saveLocal(); }catch(e){}
+  if(!saved){ _auApplying=false; return; }
   toast('🔄 กำลังอัปเดตแอป…');
   setTimeout(function(){
     _auApplying=false;
