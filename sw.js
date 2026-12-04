@@ -1,4 +1,4 @@
-const CACHE = 'chemcontrol-v108';
+const CACHE = 'chemcontrol-v109';
 const STATIC = [
   '/Jirayu/',
   '/Jirayu/index.html',
@@ -10,7 +10,7 @@ const STATIC = [
 // à¸•à¸´à¸”à¸•à¸±à¹‰à¸‡: cache à¹„à¸Ÿà¸¥à¹Œ static à¸—à¸±à¹‰à¸‡à¸«à¸¡à¸”
 self.addEventListener('install', e => {
   e.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(STATIC))
+    caches.open(CACHE).then(c => c.addAll(STATIC.map(u => new Request(u, { cache: 'reload' }))))
   );
   self.skipWaiting();
 });
@@ -51,7 +51,8 @@ self.addEventListener('fetch', e => {
     || url.pathname.endsWith('/index.html');
   if (isHTML) {
     e.respondWith(
-      fetch(e.request).then(res => {
+      // no-cache: ถามเซิร์ฟเวอร์ทุกครั้ง ไม่ใช้สำเนาที่เบราว์เซอร์จำไว้ (GitHub Pages ให้จำ 10 นาที)
+      fetch(e.request, { cache: 'no-cache' }).then(res => {
         const clone = res.clone();
         caches.open(CACHE).then(c => c.put(e.request, clone));
         return res;
