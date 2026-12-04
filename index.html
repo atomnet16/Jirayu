@@ -1485,7 +1485,7 @@ var PLOTS = ['Pivot 1','Pivot 2','Pivot 3','Pivot 4','Pivot 5/1','Pivot 5/2','Pi
 // ═══════════════════════════════════════════════════════════
 // STATE
 // ═══════════════════════════════════════════════════════════
-var records = loadLocal();
+var records = restoreLegacyST(loadLocal());
 // STOCK_INIT: ปริมาณตั้งต้นจาก Google Sheet [{chemical,unit,snapQty,snapDate}]
 // ว่าง = fallback ใช้ CHEMS[].s + WAREHOUSE_START (hardcode) เหมือนเดิม
 var mxTanks = [{chems:[{n:'',q:''}]}];
@@ -1493,7 +1493,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.56.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.58.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -1579,11 +1579,29 @@ function loadLocal() {
 function keepMxOnly(arr) {
   // แอปนี้เก็บ 2 ชนิด: 'mx' (ผสม/เบิกหน้าแปลง) และ 'ld' (โหลดสารขึ้นรถ)
   // ชนิดอื่นที่หลงเหลือจากเวอร์ชันเก่าถูกสำรองไว้ก่อนตัดทิ้ง — สำรองได้หลายครั้ง
-  var legacy = arr.filter(function(r){ return r.type && r.type!=='mx' && r.type!=='ld'; });
+  var legacy = arr.filter(function(r){ return r.type && r.type!=='mx' && r.type!=='ld' && r.type!=='st'; });
   if (legacy.length) {
     try { localStorage.setItem('mf_legacy_backup_'+Date.now(), JSON.stringify(legacy)); } catch(e) {}
   }
-  return arr.filter(function(r){ return r.type==='mx' || r.type==='ld'; });
+  // 'st' (ST-01 รับเข้าคลัง) ต้องเก็บไว้ด้วย — เดิมถูกตัดทิ้งตอนโหลดหน้าใหม่ ใบที่ยังไม่ได้ส่งจึงไม่ถูกส่ง
+  return arr.filter(function(r){ return r.type==='mx' || r.type==='ld' || r.type==='st'; });
+}
+// กู้ ST-01 ที่เคยถูกตัดทิ้งลง mf_legacy_backup_* — ทำครั้งเดียว (คงสถานะ cloudSynced เดิม: ใบที่ยังไม่ส่งจะถูกส่ง, ใบที่ส่งแล้วจับคู่กับชีตตาม ID)
+function restoreLegacyST(arr) {
+  try {
+    if (localStorage.getItem('mf_st_restored')) return arr;
+    var have = {}, back = 0;
+    arr.forEach(function(r){ have[r.id] = 1; });
+    Object.keys(localStorage).filter(function(k){ return k.indexOf('mf_legacy_backup_')===0; }).sort().reverse().forEach(function(k){
+      var old = JSON.parse(localStorage.getItem(k) || '[]');
+      (Array.isArray(old) ? old : []).forEach(function(r){
+        if (r && r.type==='st' && r.id && !have[r.id]) { have[r.id] = 1; arr.push(r); back++; }
+      });
+    });
+    if (back) localStorage.setItem('mf_records', JSON.stringify(arr));
+    localStorage.setItem('mf_st_restored','1');
+  } catch(e) {}
+  return arr;
 }
 // กู้ LD ที่เคยถูกเวอร์ชันก่อนหน้าตัดทิ้งลง mf_legacy_backup — ทำครั้งเดียวตลอดชีพ
 function restoreLegacyLD(arr) {
@@ -2199,6 +2217,73 @@ function doRefresh() {
   _syncBusy = false;   // ผู้ใช้กดเอง = บังคับให้เริ่มรอบใหม่เสมอ ไม่ติดตัวกันยิงซ้อน
   cloudSync();
 }
+
+// ═══════════════════════════════════════════════════════════
+// AU · อัปเดตแอปอัตโนมัติ — ไม่กระทบข้อมูลในเครื่อง (ไม่ล้าง localStorage/IndexedDB แค่โหลดหน้าใหม่)
+//  • เช็คเมื่อกลับเข้าแอป / กลับมาออนไลน์ / ทุก 10 นาที ว่า index.html บนเว็บมี APP_VERSION สูงกว่าหรือไม่
+//  • รีโหลดเองเฉพาะตอน "ว่าง": อยู่หน้า Home ไม่เปิดฟอร์ม/หน้าต่างเลือก ไม่ได้พิมพ์ และไม่ได้แตะจอ 15 วินาที
+//  • ถ้าไม่ว่าง แสดงป้าย "มีเวอร์ชันใหม่" แล้วรออัปเดตเมื่อกลับมาว่าง
+// ═══════════════════════════════════════════════════════════
+var AU_EVERY_MS=600000, AU_MIN_GAP_MS=60000, AU_IDLE_MS=15000, AU_KEY='mf_au_tried';
+var _auNew='', _auLast=0, _auBusy=false, _auTouch=Date.now(), _auApplying=false;
+var auReload=function(){ location.reload(); };
+function auNum(v){ var m=String(v||'').match(/v?(\d+(?:\.\d+)*)/); return m?m[1].split('.').map(Number):[]; }
+function auNewer(a,b){ var x=auNum(a), y=auNum(b); if(!x.length||!y.length) return false; for(var i=0;i<Math.max(x.length,y.length);i++){ var d=(x[i]||0)-(y[i]||0); if(d) return d>0; } return false; }
+function auCheck(force){
+  if(_auBusy || !navigator.onLine || !/^https?:/.test(location.protocol)) return Promise.resolve();
+  if(!force && Date.now()-_auLast<AU_MIN_GAP_MS) return Promise.resolve();
+  _auBusy=true; _auLast=Date.now();
+  // no-cache = ถามเซิร์ฟเวอร์ทุกครั้ง แต่ถ้าไฟล์ไม่เปลี่ยนจะไม่ดาวน์โหลดซ้ำ (304)
+  return fetch(location.pathname,{cache:'no-cache'}).then(function(r){ return r.ok?r.text():''; }).then(function(t){
+    var m=t.match(/var APP_VERSION = '([^']+)'/);
+    if(m && auNewer(m[1],APP_VERSION)){ _auNew=m[1]; auApply(); }
+  }).catch(function(){}).then(function(){ _auBusy=false; });
+}
+function auIdle(){
+  var home=document.getElementById('pg-home');
+  if(!home || !home.classList.contains('on') || getComputedStyle(home).display==='none') return false;
+  if(document.querySelector('.fw.on, .pmo.on, .cmo.on, .map-modal.on, #p3-pv.on')) return false;
+  if(typeof editMode!=='undefined' && editMode) return false;
+  var a=document.activeElement;
+  if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false;
+  return Date.now()-_auTouch>=AU_IDLE_MS;
+}
+function auBanner(show){
+  var b=document.getElementById('au-banner');
+  if(!show){ if(b) b.style.display='none'; return; }
+  if(!b){
+    b=document.createElement('div'); b.id='au-banner';
+    b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:400;background:#1A6B36;color:#fff;font-size:12px;font-weight:700;padding:7px 14px;border-radius:999px;box-shadow:0 3px 12px rgba(0,0,0,.25);white-space:nowrap;cursor:pointer';
+    b.onclick=function(){ if(auIdle()){ auReload(); } else toast('จะอัปเดตเองเมื่อบันทึกเสร็จและกลับหน้า Home'); };
+    document.body.appendChild(b);
+  }
+  b.textContent='🔄 มีเวอร์ชันใหม่ — จะอัปเดตเมื่อกลับหน้า Home'; b.style.display='block';
+}
+function auApply(){
+  if(!_auNew || _auApplying || !navigator.onLine) return;
+  var tried=''; try{ tried=sessionStorage.getItem(AU_KEY)||''; }catch(e){}
+  if(tried===_auNew){ auBanner(false); return; }          // รีโหลดแล้วแต่ยังได้ตัวเก่า → ไม่วนรีโหลดซ้ำ
+  if(!auIdle()){ auBanner(true); return; }
+  _auApplying=true; auBanner(false);
+  try{ saveLocal(); }catch(e){}
+  toast('🔄 กำลังอัปเดตแอป…');
+  setTimeout(function(){
+    _auApplying=false;
+    if(!auIdle()){ auBanner(true); return; }
+    try{ sessionStorage.setItem(AU_KEY,_auNew); }catch(e){}
+    auReload();
+  },1500);
+}
+['pointerdown','keydown','input'].forEach(function(ev){ document.addEventListener(ev,function(){ _auTouch=Date.now(); },true); });
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState!=='visible') return;
+  _auTouch=Date.now()-AU_IDLE_MS;     // เพิ่งกลับเข้าแอป ยังไม่ได้แตะอะไร → ถือว่าว่าง
+  auCheck(false); auApply();
+});
+window.addEventListener('online',function(){ setTimeout(function(){ auCheck(false); },5000); });
+setTimeout(function(){ auCheck(true); },5000);
+setInterval(function(){ auCheck(false); },AU_EVERY_MS);
+setInterval(auApply,5000);
 
 function forceUpdateApp() {
   if (!confirm('Update app?\nClear cache and reload')) return;
