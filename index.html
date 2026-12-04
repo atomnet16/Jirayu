@@ -1497,7 +1497,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.59.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.60.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -5285,6 +5285,10 @@ var CU_ALL='ทั้งหมด', CU_CACHE_KEY='cu-cache';
 var CU_ALLC='ทุกพืช', CU_NOCROP='(ไม่ระบุพืช)';
 var cuData=null, cuSt={plot:'', period:'', crop:CU_ALLC}, _cuBusy=false, _cuLoading=false;
 function cuCropOf(e){ return e.c||CU_NOCROP; }
+// ไม่มีชนิดสารเคมี = ไม่ใช่การพ่น (เช่น Drone หว่านปุ๋ย) → ไม่นับเป็น "ครั้งที่" แต่ค่าจ้าง Drone ยังคิด
+function cuIsSpray(e){ return !!(e.x&&e.x.length); }
+function cuNo(e){ return e.no?'#'+e.no:'–'; }
+function cuHasData(R){ return R.ev.length>0||R.other.some(cuIsDroneHire); }
 var CU_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function cuEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function cuFd(s){ if(!s) return '–'; var p=String(s).split('-'); return p.length===3?(+p[2]+' '+CU_MON[+p[1]-1]+' '+p[0]):s; }
@@ -5317,7 +5321,7 @@ function cuShowUpd(extra){ document.getElementById('cu-upd').textContent=cuData&
 function cuPeriods(){ var f={},c={},pl={}; cuData.events.forEach(function(e){ if(!(e.s in f)||e.d<f[e.s]) f[e.s]=e.d; c[e.s]=(c[e.s]||0)+1; (pl[e.s]=pl[e.s]||{})[e.p]=1; });
   return Object.keys(f).sort(function(a,b){ return f[a]<f[b]?1:-1; }).map(function(s){ return [s,c[s],Object.keys(pl[s]).length]; }); }
 /** แปลงที่มีการพ่นในฤดูที่เลือก: [[แปลง, จำนวนครั้ง]] */
-function cuPlotsIn(s){ var c={}; cuData.events.forEach(function(e){ if(s===CU_ALL||e.s===s) c[e.p]=(c[e.p]||0)+1; });
+function cuPlotsIn(s){ var c={}; cuData.events.forEach(function(e){ if(s===CU_ALL||e.s===s) c[e.p]=(c[e.p]||0)+(cuIsSpray(e)?1:0); });
   return Object.keys(c).sort(function(a,b){ return a.localeCompare(b,'en',{numeric:true,sensitivity:'base'}); }).map(function(p){ return [p,c[p]]; }); }
 /** รวมชื่อที่สะกดต่างกันเฉพาะตอนแสดงผล (ไม่แก้ Sheet): P-Mantis/P-mantis, P5-1/P5/1, Soy bean/Soybean, Burn down/BurnDown …
  *  คีย์ = ตัวพิมพ์เล็ก ตัดช่องว่าง - _ / . ( ) ; ชื่อที่ใช้แสดง = แบบที่พบบ่อยที่สุดในข้อมูล */
@@ -5350,7 +5354,7 @@ function cuFillPlots(){
   cuFillCrops();
 }
 /** พืชของแปลง+ฤดูที่เลือก: [[พืช, จำนวนครั้ง]] — มีมากกว่า 1 ชนิดจึงแสดงตัวเลือก (เช่น P1 ปลูก Corn + Soy Bean) */
-function cuCropsIn(p,s){ var c={}; cuData.events.forEach(function(e){ if(e.p===p&&(s===CU_ALL||e.s===s)){ var k=cuCropOf(e); c[k]=(c[k]||0)+1; } });
+function cuCropsIn(p,s){ var c={}; cuData.events.forEach(function(e){ if(e.p===p&&(s===CU_ALL||e.s===s)){ var k=cuCropOf(e); c[k]=(c[k]||0)+(cuIsSpray(e)?1:0); } });
   return Object.keys(c).sort(function(a,b){ return c[b]-c[a]||a.localeCompare(b); }).map(function(k){ return [k,c[k]]; }); }
 function cuFillCrops(){
   var cs=cuCropsIn(cuSt.plot,cuSt.period), wrap=document.getElementById('cu-crop-wrap'), sel=document.getElementById('cu-crop');
@@ -5366,13 +5370,15 @@ function cuOnCrop(){ cuSt.crop=document.getElementById('cu-crop').value; cuRende
 /** แปลง+ฤดู(+พืช) → รายการพ่นเรียงวันที่ (ใส่เลขครั้งใหม่ตามพืช) + ยอดรวมสารตามลำดับที่ใช้ครั้งแรก */
 function cuBuild(p,s,c){
   c=c||cuSt.crop||CU_ALLC;
-  var ev=cuData.events.filter(function(e){ return e.p===p&&(s===CU_ALL||e.s===s)&&(c===CU_ALLC||cuCropOf(e)===c); })
+  var all=cuData.events.filter(function(e){ return e.p===p&&(s===CU_ALL||e.s===s)&&(c===CU_ALLC||cuCropOf(e)===c); })
     .sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:a.r-b.r; })
-    .map(function(e,i){ var o={}; for(var k in e) o[k]=e[k]; o.no=i+1; return o; });
+    .map(function(e){ var o={}; for(var k in e) o[k]=e[k]; o.no=0; return o; });
+  var ev=all.filter(cuIsSpray), other=all.filter(function(e){ return !cuIsSpray(e); });
+  ev.forEach(function(e,i){ e.no=i+1; });
   var tot={}, ord=[];
   ev.forEach(function(e){ e.x.forEach(function(x){ var k=x[0]+'|'+x[1]; if(!tot[k]){ tot[k]={n:x[0],u:x[1],q:0}; ord.push(k); } tot[k].q+=x[2]; }); });
-  var crops={}; ev.forEach(function(e){ crops[cuCropOf(e)]=1; });
-  return {p:p, s:s, c:c, crops:Object.keys(crops), ev:ev, tot:ord.map(function(k){ return tot[k]; })};
+  var crops={}; all.forEach(function(e){ crops[cuCropOf(e)]=1; });
+  return {p:p, s:s, c:c, crops:Object.keys(crops), ev:ev, other:other, all:all, tot:ord.map(function(k){ return tot[k]; })};
 }
 /** ข้อความพืชบนหัวรายงาน + ส่วนท้ายชื่อไฟล์ */
 function cuCropLabel(R){ return R.c!==CU_ALLC?R.c:(R.crops.length>1?R.crops.join(', '):''); }
@@ -5381,8 +5387,9 @@ function cuRender(){
   var body=document.getElementById('cu-body');
   if(!cuData||!cuSt.plot){ body.innerHTML='<div class="cu-empty">ไม่มีข้อมูล</div>'; return; }
   var R=cuBuild(cuSt.plot,cuSt.period), h='';
-  if(!R.ev.length){ body.innerHTML='<div class="cu-ev cu-empty">ไม่มีข้อมูลการพ่นในฤดูกาลนี้</div>'; return; }
+  if(!cuHasData(R)){ body.innerHTML='<div class="cu-ev cu-empty">ไม่มีข้อมูลการพ่นในฤดูกาลนี้</div>'; return; }
   h+='<div class="cu-sec"><span>① การพ่นแต่ละครั้ง</span><span>แตะเพื่อดูรายละเอียด</span></div>';
+  if(!R.ev.length) h+='<div class="cu-ev cu-empty">ไม่มีการพ่นสารเคมี</div>';
   R.ev.forEach(function(e,i){
     h+='<div class="cu-ev'+(i===0?' open':'')+'"><div class="cu-evh" onclick="this.parentNode.classList.toggle(\'open\')">'
       +'<div class="cu-no"><small>ครั้งที่</small>'+e.no+'</div>'
@@ -5405,7 +5412,7 @@ function cuRender(){
   if(C.rows.length){
     h+='<div class="cu-sec"><span>③ ค่าใช้จ่ายรายครั้ง (ค่าจ้าง Drone)</span></div>'
       +'<div class="cu-ev" style="padding:4px 12px 8px"><table class="cu-tb"><tr><th>ครั้งที่ / วันที่</th><th>ประเภท</th><th>ค่าจ้าง Drone (USD)</th></tr>'
-      +C.rows.map(function(e){ return '<tr><td>#'+e.no+' · '+cuFd(e.d)+'</td><td>'+cuEsc(e.k||'-')+'</td><td>'+(e.h>0?cuUsd(e.h):'-')+'</td></tr>'; }).join('')
+      +C.rows.map(function(e){ return '<tr><td>'+cuNo(e)+' · '+cuFd(e.d)+'</td><td>'+cuEsc(e.k||'-')+'</td><td>'+(e.h>0?cuUsd(e.h):'-')+'</td></tr>'; }).join('')
       +(C.kinds.length>1?C.kinds.map(function(k){ return '<tr><td colspan="2">รวม '+cuEsc(k)+' ('+C.by[k].n+' ครั้ง)</td><td>'+cuUsd(C.by[k].s)+'</td></tr>'; }).join(''):'')
       +'<tr class="cu-sum"><td colspan="2">รวมค่าจ้าง Drone ทั้งฤดู'+(C.kinds.length===1?' — '+cuEsc(C.kinds[0]):'')+' ('+C.rows.length+' ครั้ง)</td><td>'+cuUsd(C.sum)+'</td></tr></table></div>';
   }
@@ -5417,7 +5424,7 @@ function cuIsDroneHire(e){ return cuIsDrone(e)&&(e.h>0||!!e.k); }
 function cuUsd(v){ return '$'+(+v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 /** รายการที่มีประเภท (H) หรือค่าใช้จ่าย (I) + ยอดแยกตามประเภท */
 function cuCosts(R){
-  var rows=R.ev.filter(cuIsDroneHire), by={}, kinds=[], sum=0;
+  var rows=R.all.filter(cuIsDroneHire), by={}, kinds=[], sum=0;
   rows.forEach(function(e){ var k=e.k||'(ไม่ระบุ)'; if(!by[k]){ by[k]={n:0,s:0}; kinds.push(k); } by[k].n++; by[k].s+=(e.h||0); sum+=(e.h||0); });
   return {rows:rows, by:by, kinds:kinds, sum:sum};
 }
@@ -5444,6 +5451,10 @@ function cuPngHtml(R,only){
   });
   h+='</table>';
   if(!only){
+    var spread=R.other.filter(cuIsDroneHire);
+    if(spread.length) h+=sec('งาน Drone ที่ไม่มีสารเคมี (ไม่นับครั้งพ่น)')+'<table style="width:100%;border-collapse:collapse;font-size:15px">'
+      +'<tr><th style="'+TH+';text-align:left;border-radius:8px 0 0 0">วันที่</th><th style="'+TH+';text-align:left">ประเภท</th><th style="'+TH+';border-radius:0 8px 0 0">ค่าจ้าง Drone (USD)</th></tr>'
+      +spread.map(function(e){ return '<tr><td style="'+TD+';text-align:left">'+cuFd(e.d)+'</td><td style="'+TD+';text-align:left">'+cuEsc(e.k||'-')+'</td><td style="'+TD+'">'+(e.h>0?cuUsd(e.h):'-')+'</td></tr>'; }).join('')+'</table>';
     h+=sec('สรุปการใช้สารเคมีรวมทั้งฤดูกาล')+'<table style="width:100%;border-collapse:collapse;font-size:15px">'
       +'<tr><th style="'+TH+';text-align:left;border-radius:8px 0 0 0">สารเคมี</th><th style="'+TH+'">ปริมาณรวม</th><th style="'+TH+';border-radius:0 8px 0 0">หน่วย</th></tr>'
       +R.tot.map(function(t,i){ var bg=i%2?'background:#f6faf7;':''; return '<tr><td style="'+TD+';'+bg+'text-align:left;font-weight:700">'+cuEsc(t.n)+'</td><td style="'+TD+';'+bg+'font-weight:800">'+cuFn(t.q)+'</td><td style="'+TD+';'+bg+'">'+cuEsc(t.u)+'</td></tr>'; }).join('')+'</table>';
@@ -5466,7 +5477,8 @@ function cuSummaryHtml(R){
   var logT=function(rows){ return '<table class="cus-log"><colgroup><col style="width:60px"><col style="width:110px"><col></colgroup><tr><th>ครั้งที่</th><th>วันที่</th><th>Activity</th></tr>'
     +rows.map(function(e){ return '<tr><td class="no">#'+e.no+'</td><td>'+fd(e.d)+'</td><td>'+cuEsc(e.t||'-')+'</td></tr>'; }).join('')+'</table>'; };
   var half=Math.ceil(R.ev.length/2);
-  h+='<div class="cus-sec">① บันทึกการพ่นแต่ละครั้ง</div>'+(R.ev.length>8?'<div class="cus-two">'+logT(R.ev.slice(0,half))+logT(R.ev.slice(half))+'</div>':logT(R.ev))
+  if(!R.ev.length) h+='<div class="cus-sec">ไม่มีการพ่นสารเคมี</div>';
+  else h+='<div class="cus-sec">① บันทึกการพ่นแต่ละครั้ง</div>'+(R.ev.length>8?'<div class="cus-two">'+logT(R.ev.slice(0,half))+logT(R.ev.slice(half))+'</div>':logT(R.ev))
     +'<div class="cus-sec" style="margin-top:16px">② ปริมาณสารเคมีที่ใช้แต่ละครั้ง และรวมทั้งฤดู</div>';
   var PER=land?22:12;
   for(var i=0;i<R.ev.length;i+=PER){
@@ -5478,13 +5490,13 @@ function cuSummaryHtml(R){
         +cols.map(function(e){ var v=c.q[e.no]; return v?'<td class="v">'+fq(v)+'</td>':'<td class="e">·</td>'; }).join('')+(last?'<td class="tot">'+fq(c.t)+'</td>':'')+'</tr>'; }).join('')+'</table>';
   }
   // ③ ค่าใช้จ่ายรายครั้ง: H "Spread / Spray" = ประเภทงาน, I "Rental costs (USD)" = ค่าใช้จ่าย — แสดงเมื่อมีค่าในคอลัมน์ใดคอลัมน์หนึ่ง
-  var paid=R.ev.filter(cuIsDroneHire);
+  var paid=R.all.filter(cuIsDroneHire);
   if(paid.length){
     var sum=0, byK={}, kOrd=[];
     paid.forEach(function(e){ var k=e.k||'(ไม่ระบุ)'; if(!byK[k]){ byK[k]={n:0,s:0}; kOrd.push(k); } byK[k].n++; byK[k].s+=(e.h||0); sum+=(e.h||0); });
     var payT=function(rows){ return '<table class="cus-log"><colgroup><col style="width:60px"><col style="width:96px"><col><col style="width:140px"></colgroup>'
       +'<tr><th>ครั้งที่</th><th>วันที่</th><th>ประเภท</th><th style="text-align:right">ค่าจ้าง Drone (USD)</th></tr>'
-      +rows.map(function(e){ return '<tr><td class="no">#'+e.no+'</td><td>'+fd(e.d)+'</td><td>'+cuEsc(e.k||'-')+'</td><td class="m">'+(e.h>0?fu(e.h):'-')+'</td></tr>'; }).join('')+'</table>'; };
+      +rows.map(function(e){ return '<tr><td class="no">'+cuNo(e)+'</td><td>'+fd(e.d)+'</td><td>'+cuEsc(e.k||'-')+'</td><td class="m">'+(e.h>0?fu(e.h):'-')+'</td></tr>'; }).join('')+'</table>'; };
     var ph=Math.ceil(paid.length/2);
     h+='<div class="cus-sec" style="margin-top:4px">③ ค่าใช้จ่ายรายครั้ง (ค่าจ้าง Drone)</div>'
       +(paid.length>8?'<div class="cus-two">'+payT(paid.slice(0,ph))+payT(paid.slice(ph))+'</div>':payT(paid))   // เกิน 8 รายการ → 2 คอลัมน์
@@ -5521,7 +5533,7 @@ function cuRenderSummaryBlob(R){
 }
 function cuExportSummary(){
   if(_cuBusy||!cuData||!cuSt.plot) return;
-  var R=cuBuild(cuSt.plot,cuSt.period); if(!R.ev.length){ toast('ไม่มีข้อมูลให้สร้างรายงาน'); return; }
+  var R=cuBuild(cuSt.plot,cuSt.period); if(!cuHasData(R)){ toast('ไม่มีข้อมูลให้สร้างรายงาน'); return; }
   var btn=document.getElementById('cu-sum-btn'), old=btn.innerHTML, host=null;
   function busy(on){ _cuBusy=on; btn.disabled=on; btn.innerHTML=on?'⏳ กำลังสร้าง…':old; }
   busy(true);
@@ -5564,7 +5576,7 @@ function cuBatchJobs(plots){
   plots.forEach(function(p){
     var cs=cuCropsIn(p,s);
     (cs.length>1?cs.map(function(c){ return c[0]; }):[CU_ALLC]).forEach(function(c){
-      var R=cuBuild(p,s,c); if(R.ev.length) jobs.push(R); });
+      var R=cuBuild(p,s,c); if(cuHasData(R)) jobs.push(R); });
   });
   return jobs;
 }
@@ -5609,7 +5621,7 @@ function cuExportBatch(){
 }
 function cuExportPng(only){
   if(_cuBusy||!cuData||!cuSt.plot) return;
-  var R=cuBuild(cuSt.plot,cuSt.period); if(!R.ev.length){ toast('ไม่มีข้อมูลให้สร้างรูป'); return; }
+  var R=cuBuild(cuSt.plot,cuSt.period); if(!cuHasData(R)){ toast('ไม่มีข้อมูลให้สร้างรูป'); return; }
   var btn=document.getElementById('cu-png-btn'), old=btn.innerHTML, host=null;
   function busy(on){ _cuBusy=on; btn.disabled=on; btn.innerHTML=on?'⏳ กำลังสร้างรูป…':old; }
   busy(true);
