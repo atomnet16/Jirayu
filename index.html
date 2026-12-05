@@ -1497,7 +1497,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.62.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.63.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -5531,6 +5531,41 @@ function cuRenderSummaryBlob(R){
     return {blob:blob, name:'Summary_'+R.p.replace(/[\\\/:*?"<>| ]+/g,'-')+'_'+R.s.replace(/[\\\/:*?"<>| ]+/g,'-').replace(/-+/g,'-')+cuCropFile(R)+'.png'};
   },function(e){ done(); throw e; });
 }
+/* ---------- ส่งมอบไฟล์ PNG ของ CU-01 ----------
+ * คอมพิวเตอร์: บันทึกไฟล์ทันที + หน้าต่างดูรูป/คัดลอก (หน้าต่างแชร์ของ Windows ปิดแล้วไม่ได้ไฟล์)
+ * มือถือ: เปิดเมนูแชร์ ถ้าเปิดไม่ได้หรือถูกปิด → หน้าต่างดูรูปพร้อมปุ่ม แชร์/บันทึก (แตะใหม่จึงแชร์ได้) */
+var cuResult=[];   // [{blob,name,url}]
+function cuDeliver(list,title){
+  var files=list.map(function(o){ return new File([o.blob],o.name,{type:'image/png'}); });
+  if(!p3IsMobile()){
+    list.forEach(function(o,i){ setTimeout(function(){ p3DownloadBlob(o.blob,o.name); },i*400); });
+    if(list.length===1) p3ShowResult(list[0].blob,list[0].name,true,0);
+    return Promise.resolve();
+  }
+  if(navigator.canShare&&navigator.canShare({files:files})){
+    return navigator.share({files:files,title:title}).then(function(){ toast('✅ แชร์รูปแล้ว'); },function(){ cuShowResult(list,title); });
+  }
+  cuShowResult(list,title);
+  return Promise.resolve();
+}
+function cuShowResult(list,title){
+  cuResult.forEach(function(o){ URL.revokeObjectURL(o.url); });
+  cuResult=list.map(function(o){ return {blob:o.blob,name:o.name,url:URL.createObjectURL(o.blob)}; });
+  var canShare=!!(navigator.canShare&&navigator.canShare({files:cuResult.map(function(o){ return new File([o.blob],o.name,{type:'image/png'}); })}));
+  document.getElementById('p3-pick-body').innerHTML='<div style="font-weight:700;font-size:15px">✅ สร้างรูปแล้ว '+cuResult.length+' ไฟล์</div>'
+    +'<div class="sr-sub" style="margin:2px 0 8px">กดปุ่มด้านล่างเพื่อบันทึก หรือกดค้างที่รูปแล้วเลือกบันทึกรูป</div>'
+    +'<div style="max-height:46vh;overflow:auto">'+cuResult.map(function(o){ return '<img src="'+o.url+'" alt="'+cuEsc(o.name)+'" style="display:block;max-width:100%;margin:0 auto 8px;border:1px solid #e5e7eb;border-radius:6px">'; }).join('')+'</div>'
+    +'<div class="sr-btns" style="margin-top:10px">'+(canShare?'<button class="sr-btn" style="background:var(--teal)" onclick="cuShareResult()">📤 แชร์ / บันทึกรูป</button>':'')
+    +'<button class="sr-btn ghost" onclick="cuSaveResult()">⬇️ ดาวน์โหลดไฟล์</button><button class="sr-btn ghost" onclick="p3ClosePick()">ปิด</button></div>';
+  window._cuResultTitle=title;
+  document.getElementById('p3-pick').style.display='flex';
+}
+function cuShareResult(){
+  var files=cuResult.map(function(o){ return new File([o.blob],o.name,{type:'image/png'}); });
+  navigator.share({files:files,title:window._cuResultTitle||''}).then(function(){ toast('✅ แชร์รูปแล้ว'); p3ClosePick(); },function(e){
+    if(e&&e.name==='AbortError') return; toast('⚠️ แชร์ไม่ได้ — กดดาวน์โหลดไฟล์ หรือกดค้างที่รูป'); });
+}
+function cuSaveResult(){ cuResult.forEach(function(o,i){ setTimeout(function(){ p3DownloadBlob(o.blob,o.name); },i*400); }); }
 function cuExportSummary(){
   if(_cuBusy||!cuData||!cuSt.plot) return;
   var R=cuBuild(cuSt.plot,cuSt.period); if(!cuHasData(R)){ toast('ไม่มีข้อมูลให้สร้างรายงาน'); return; }
@@ -5540,14 +5575,8 @@ function cuExportSummary(){
   p3LoadScript(P3_LIBS.h2c,function(){ return !!window.html2canvas; }).then(function(){
     return cuRenderSummaryBlob(R);
   }).then(function(out){
-    var blob=out.blob, name=out.name;
-    var file=new File([blob],name,{type:'image/png'});
     busy(false);
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
-      return navigator.share({files:[file],title:'สรุป '+R.p+' · '+R.s}).then(function(){ toast('✅ แชร์รูปแล้ว'); },function(e){
-        if(e&&e.name==='AbortError') return; p3DownloadBlob(blob,name); });
-    }
-    p3DownloadBlob(blob,name);
+    return cuDeliver([out],'สรุป '+R.p+' · '+R.s);
   }).catch(function(e){
     busy(false);
     toast(e&&(e.message==='load'||e.message==='timeout')?'⚠️ โหลดตัวสร้างรูปไม่ได้ — ต้องออนไลน์ครั้งแรก':'❌ สร้างรายงานไม่สำเร็จ');
@@ -5607,13 +5636,9 @@ function cuExportBatch(){
     var msg='สร้างได้ '+out.length+'/'+jobs.length+' ไฟล์'+(fail.length?' (ไม่สำเร็จ: '+fail.join(', ')+')':'');
     prog.textContent=(fail.length?'⚠️ ':'✅ ')+msg;
     if(!out.length){ toast('❌ สร้างรายงานไม่สำเร็จ'); return; }
-    var files=out.map(function(o){ return new File([o.blob],o.name,{type:'image/png'}); });
-    var dl=function(){ out.forEach(function(o,i){ setTimeout(function(){ p3DownloadBlob(o.blob,o.name); },i*400); }); toast('📄 '+msg); };
-    if(navigator.canShare&&navigator.canShare({files:files})){
-      return navigator.share({files:files,title:'สรุป '+cuSt.period+' ('+files.length+' ไฟล์)'}).then(function(){ toast('✅ แชร์ '+files.length+' ไฟล์แล้ว'); cuBatchClose(); },function(e){
-        if(e&&e.name==='AbortError') return; dl(); });
-    }
-    dl();
+    cuBatchClose();
+    toast((fail.length?'⚠️ ':'📄 ')+msg);
+    return cuDeliver(out,'สรุป '+cuSt.period+' ('+out.length+' ไฟล์)');
   }).catch(function(e){
     cuBatchLock(false); prog.textContent='';
     toast(e&&(e.message==='load'||e.message==='timeout')?'⚠️ โหลดตัวสร้างรูปไม่ได้ — ต้องออนไลน์ครั้งแรก':'❌ สร้างรายงานไม่สำเร็จ');
@@ -5634,13 +5659,8 @@ function cuExportPng(only){
     return new Promise(function(res,rej){ canvas.toBlob(function(b){ b?res(b):rej(new Error('encode')); },'image/png'); });
   }).then(function(blob){
     var name='Report_'+R.p.replace(/[\\\/:*?"<>| ]+/g,'-')+'_'+R.s.replace(/[\\\/:*?"<>| ]+/g,'-').replace(/-+/g,'-')+cuCropFile(R)+(only?'_ครั้งที่'+only:'')+'.png';
-    var file=new File([blob],name,{type:'image/png'});
     busy(false);
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
-      return navigator.share({files:[file],title:'รายงาน '+R.p+' · '+R.s}).then(function(){ toast('✅ แชร์รูปแล้ว'); },function(e){
-        if(e&&e.name==='AbortError') return; p3DownloadBlob(blob,name); });
-    }
-    p3DownloadBlob(blob,name);
+    return cuDeliver([{blob:blob,name:name}],'รายงาน '+R.p+' · '+R.s);
   }).catch(function(e){
     busy(false);
     toast(e&&(e.message==='load'||e.message==='timeout')?'⚠️ โหลดตัวสร้างรูปไม่ได้ — ต้องออนไลน์ครั้งแรก':'❌ สร้างรูปไม่สำเร็จ');
