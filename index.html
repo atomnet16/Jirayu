@@ -170,7 +170,7 @@ select{width:100%;background:rgba(255,255,255,0.65);backdrop-filter:blur(8px);-w
 .cus-mx{margin-bottom:14px}
 .cus-mx th,.cus-mx td{border:1px solid #d5e2d9;padding:4px 3px;text-align:center;font-size:11.5px}
 .cus-mx th{background:#1A6B36;color:#fff;font-size:11px}
-.cus-mx th .n{font-size:13px;font-weight:900;display:block}.cus-mx th .d{font-size:10.5px;display:block;white-space:nowrap}
+.cus-mx th .n{font-size:13px;font-weight:900;display:block}.cus-mx th .d{font-size:10.5px;display:block;white-space:nowrap}.cus-mx th .mc{font-size:10px;font-weight:700;display:block;margin-top:3px;padding-top:2px;border-top:1px solid rgba(255,255,255,.35);line-height:1.25;overflow-wrap:anywhere}
 .cus-mx th.l{text-align:left;padding-left:6px}.cus-mx th.t{background:#0F4F28}
 .cus-mx td.nm{text-align:left;font-weight:700;padding-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cus-mx td.u{color:#5b7564;font-size:10.5px}.cus-mx td.v{font-weight:600}.cus-mx td.e{color:#c8d6cc}
@@ -1497,7 +1497,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.61.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.62.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -5485,7 +5485,7 @@ function cuSummaryHtml(R){
     var cols=R.ev.slice(i,i+PER), last=i+PER>=R.ev.length;
     var used=chems.filter(function(c){ return last||cols.some(function(e){ return c.q[e.no]; }); });
     h+='<table class="cus-mx"><colgroup><col style="width:124px"><col style="width:34px">'+cols.map(function(){ return '<col>'; }).join('')+(last?'<col style="width:62px">':'')+'</colgroup>'
-      +'<tr><th class="l">สารเคมี</th><th>หน่วย</th>'+cols.map(function(e){ return '<th><span class="n">#'+e.no+'</span><span class="d">'+fdS(e.d)+'</span></th>'; }).join('')+(last?'<th class="t">รวม<br>ทั้งฤดู</th>':'')+'</tr>'
+      +'<tr><th class="l">สารเคมี<span class="mc">เครื่องจักร</span></th><th>หน่วย</th>'+cols.map(function(e){ return '<th><span class="n">#'+e.no+'</span><span class="d">'+fdS(e.d)+'</span><span class="mc">'+cuEsc(e.m||'-')+'</span></th>'; }).join('')+(last?'<th class="t">รวม<br>ทั้งฤดู</th>':'')+'</tr>'
       +used.map(function(c){ return '<tr><td class="nm">'+cuEsc(c.n)+'</td><td class="u">'+cuEsc(c.u)+'</td>'
         +cols.map(function(e){ var v=c.q[e.no]; return v?'<td class="v">'+fq(v)+'</td>':'<td class="e">·</td>'; }).join('')+(last?'<td class="tot">'+fq(c.t)+'</td>':'')+'</tr>'; }).join('')+'</table>';
   }
