@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="km">
 <head>
 <meta charset="UTF-8">
@@ -1216,6 +1216,30 @@ var P3Core = (function(){
     return e.filter(function(x,i,a){ return a.indexOf(x)===i; });
   }
 
+  // SC-01 หลายชนิดในการกรอกครั้งเดียว → แยกเป็น 1 เรคอร์ดต่อ 1 ชนิด (รายงาน/กราฟ/ชีตใช้รูปแบบเดิม)
+  // base = ข้อมูลใช้ร่วม (วันที่ ผู้บันทึก จุดสำรวจ ช่วงเวลา หมายเหตุ รูป) · rows = [{pest,pestOther,pctFound,decision}]
+  // รูปแนบกับเรคอร์ดแรกเท่านั้น (การลบเรคอร์ดจะลบรูปของเรคอร์ดนั้น จึงใช้รูปร่วมกันไม่ได้) · มีข้อผิดพลาด = ไม่คืนเรคอร์ดเลย
+  var SCOUT_ROW_ERR=['เลือกศัตรูพืช','ระบุชื่อศัตรูพืช (อื่น ๆ)','% ที่พบต้องอยู่ระหว่าง 0–100','เลือกการตัดสินใจ'];
+  function scoutBatch(base,rows,cfg,today){
+    var errors=[], records=[], seen={};
+    if(!rows||!rows.length) return {errors:['ระบุชนิดแมลง'], records:[]};
+    rows.forEach(function(row,i){
+      var r={}, k; for(k in base) r[k]=base[k];
+      r.type='scout'; r.pest=row.pest; r.pestOther=row.pest==='other'?String(row.pestOther||'').trim():'';
+      r.pctFound=row.pctFound; r.decision=row.decision;
+      r.photos=i===0?(base.photos||[]):[];
+      var tag=rows.length>1?'แมลงแถว '+(i+1)+': ':'';
+      validate(r,cfg,today).forEach(function(x){ errors.push(SCOUT_ROW_ERR.indexOf(x)>=0?tag+x:x); });
+      if(PESTS[r.pest] && (r.pest!=='other'||r.pestOther)){
+        var key=r.pest+':'+r.pestOther.toLowerCase();
+        if(seen[key]) errors.push(tag+'ชนิดซ้ำกับแถว '+seen[key]); else seen[key]=i+1;
+      }
+      records.push(r);
+    });
+    errors=errors.filter(function(x,i,a){ return a.indexOf(x)===i; });
+    return {errors:errors, records:errors.length?[]:records};
+  }
+
   // ข้อมูลจริงถึง 19 พ.ย. 2026 (เฉพาะ PL-01 — การพ่นอยู่ใน MX-01, การสำรวจอยู่ใน SC-01)
   function seedRecords(){
     var R='JIRAYU NANTALAKHA';
@@ -1393,7 +1417,7 @@ var P3Core = (function(){
     fertOf:fertOf, dae:dae, popCalc:popCalc, popEval:popEval, latestPop:latestPop,
     FORM_TYPES:FORM_TYPES, SPRAY_TYPES:SPRAY_TYPES, reminders:reminders, PHOTO:PHOTO, fitSize:fitSize, summaryText:summaryText,
     cfgWith:cfgWith, addDays:addDays, daysBetween:daysBetween, dap:dap, stage:stage, findFert:findFert,
-    fertCalc:fertCalc, seedsPerRai:seedsPerRai, seedsPerHa:seedsPerHa, sprayPerRai:sprayPerRai, cumulative:cumulative, validate:validate, seedRecords:seedRecords};
+    fertCalc:fertCalc, seedsPerRai:seedsPerRai, seedsPerHa:seedsPerHa, sprayPerRai:sprayPerRai, cumulative:cumulative, validate:validate, scoutBatch:scoutBatch, seedRecords:seedRecords};
 })();
 if (typeof module!=='undefined' && module.exports) module.exports = P3Core;
 </script>
@@ -1497,7 +1521,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.63.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.64.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -4667,15 +4691,12 @@ function p3RenderFields(r){
      +'<div class="grp"><label>ระยะแถว (ซม.)</label><input type="number" inputmode="decimal" id="p3-pop-row" value="'+v(r.rowSpacingCm!=null?r.rowSpacingCm:cfg.rowSpacingCm)+'" oninput="p3Preview()"></div></div>'
      +'<div class="sr-info" style="margin:-4px 0 10px">กรอกค่าเฉลี่ยต่อ 1 เมตรของแถว · ระบบแปลงเป็น ต้น/ฮ. ให้</div>';
   } else if(p3Type==='scout'){
-    var pest=r.pest||'FAW';
-    h='<div class="grp"><label>ชนิดแมลง / ศัตรูพืช (Pest)</label><select id="p3-pest" onchange="p3PestChanged()">'
-       +Object.keys(P3Core.PESTS).map(function(k){ return '<option value="'+k+'"'+(k===pest?' selected':'')+'>'+srE(P3Core.PESTS[k].label)+'</option>'; }).join('')+'</select></div>'
-     +'<div class="grp" id="p3-pestOther-box"><label>ระบุชื่อแมลง / ศัตรูพืช</label><input type="text" id="p3-pestOther" list="p3-pest-names" placeholder="เช่น หนอนเจาะฝัก, ด้วง, แมลงหวี่" value="'+v(r.pestOther)+'">'
-       +'<datalist id="p3-pest-names">'+p3Recs.map(function(x){ return x.type==='scout'&&x.pest==='other'?String(x.pestOther||'').trim():''; }).filter(function(n,i,a){ return n&&a.indexOf(n)===i; }).map(function(n){ return '<option value="'+srE(n)+'">'; }).join('')+'</datalist></div>'
-     +'<div class="g2"><div class="grp"><label id="p3-pct-lbl">'+p3PctLabel(pest)+'</label><input type="number" inputmode="decimal" min="0" max="100" id="p3-pct" value="'+v(r.pctFound)+'" oninput="p3Preview()"></div>'
-     +'<div class="grp"><label>จำนวนจุดสำรวจ</label><input type="number" inputmode="numeric" id="p3-points" value="'+v(r.samplePoints)+'"></div></div>'
-     +'<div class="g2"><div class="grp"><label>ช่วงเวลา</label><select id="p3-timing">'+p3Opts(P3Core.TIMINGS,r.timing||'routine')+'</select></div>'
-     +'<div class="grp"><label>การตัดสินใจ</label><select id="p3-decision"><option value="">— เลือก —</option>'+p3Opts(P3Core.DECISIONS,r.decision)+'</select></div></div>'
+    p3ScoutRows=[{pest:r.pest||'FAW', pestOther:r.pestOther||'', pctFound:r.pctFound==null?'':r.pctFound, decision:r.decision||''}];
+    h='<div class="g2"><div class="grp"><label>จำนวนจุดสำรวจ</label><input type="number" inputmode="numeric" id="p3-points" value="'+v(r.samplePoints)+'"></div>'
+     +'<div class="grp"><label>ช่วงเวลา</label><select id="p3-timing">'+p3Opts(P3Core.TIMINGS,r.timing||'routine')+'</select></div></div>'
+     +'<div id="p3-scout-rows"></div>'
+     +(p3EditId?'':'<button type="button" class="abtn" style="margin:0 0 10px" onclick="p3ScoutAdd()">＋ เพิ่มชนิดแมลง</button>')
+     +'<datalist id="p3-pest-names">'+p3Recs.map(function(x){ return x.type==='scout'&&x.pest==='other'?String(x.pestOther||'').trim():''; }).filter(function(n,i,a){ return n&&a.indexOf(n)===i; }).map(function(n){ return '<option value="'+srE(n)+'">'; }).join('')+'</datalist>'
      +'<div class="sr-info" style="margin:-4px 0 10px">ไม่สำรวจในวันเดียวกับวันพ่น — ถ้าสำรวจวันพ่น ให้เลือก "ก่อนพ่น"</div>';
   } else {
     var act=r.activity||'';
@@ -4689,13 +4710,46 @@ function p3RenderFields(r){
   document.getElementById('p3-fields').innerHTML=h;
   if(p3Type==='spray') p3RenderSprayRows();
   if(p3Type==='landprep_plant') p3TogglePlant();
-  if(p3Type==='scout') p3PestChanged(true);
+  if(p3Type==='scout') p3RenderScoutRows();
 }
-function p3PestChanged(silent){
-  var p=srV('p3-pest'), b=document.getElementById('p3-pestOther-box'), l=document.getElementById('p3-pct-lbl');
+// ---------- ฟอร์มสำรวจ: หลายชนิดแมลงต่อการกรอกครั้งเดียว (บันทึกแยก 1 รายการต่อ 1 ชนิด) ----------
+var p3ScoutRows=[];
+function p3ScoutSync(){
+  p3ScoutRows=p3ScoutRows.map(function(x,i){
+    if(!document.getElementById('p3-pest-'+i)) return x;
+    return {pest:srV('p3-pest-'+i), pestOther:srV('p3-pestOther-'+i), pctFound:srV('p3-pct-'+i), decision:srV('p3-decision-'+i)};
+  });
+}
+function p3RenderScoutRows(){
+  var box=document.getElementById('p3-scout-rows'); if(!box) return;
+  var many=p3ScoutRows.length>1;
+  box.innerHTML=p3ScoutRows.map(function(x,i){
+    return '<div class="p3-scout-row"'+(many?' style="border:1px solid rgba(128,128,128,.35);border-radius:10px;padding:8px 10px 0;margin-bottom:8px"':'')+'>'
+      +(many?'<div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:12px;margin-bottom:4px"><span>🐛 แมลงชนิดที่ '+(i+1)+'</span>'
+        +'<button type="button" aria-label="ลบแถว '+(i+1)+'" onclick="p3ScoutDel('+i+')" style="background:none;border:none;color:var(--danger);font-size:16px;cursor:pointer">✕</button></div>':'')
+      +'<div class="grp"><label>ชนิดแมลง / ศัตรูพืช (Pest)</label><select id="p3-pest-'+i+'" onchange="p3ScoutPest('+i+')">'
+        +Object.keys(P3Core.PESTS).map(function(k){ return '<option value="'+k+'"'+(k===x.pest?' selected':'')+'>'+srE(P3Core.PESTS[k].label)+'</option>'; }).join('')+'</select></div>'
+      +'<div class="grp" id="p3-pestOther-box-'+i+'"'+(x.pest==='other'?'':' style="display:none"')+'><label>ระบุชื่อแมลง / ศัตรูพืช</label><input type="text" id="p3-pestOther-'+i+'" list="p3-pest-names" placeholder="เช่น หนอนเจาะฝัก, ด้วง, แมลงหวี่" value="'+srE(x.pestOther)+'" oninput="p3Preview()"></div>'
+      +'<div class="g2"><div class="grp"><label id="p3-pct-lbl-'+i+'">'+p3PctLabel(x.pest)+'</label><input type="number" inputmode="decimal" min="0" max="100" id="p3-pct-'+i+'" value="'+srE(x.pctFound)+'" oninput="p3Preview()"></div>'
+      +'<div class="grp"><label>การตัดสินใจ</label><select id="p3-decision-'+i+'"><option value="">— เลือก —</option>'+p3Opts(P3Core.DECISIONS,x.decision)+'</select></div></div></div>';
+  }).join('');
+}
+function p3ScoutPest(i){
+  var p=srV('p3-pest-'+i), b=document.getElementById('p3-pestOther-box-'+i), l=document.getElementById('p3-pct-lbl-'+i);
   if(b) b.style.display=p==='other'?'':'none';
   if(l) l.textContent=p3PctLabel(p);
-  if(!silent) p3Preview();
+  p3Preview();
+}
+function p3ScoutAdd(){
+  p3ScoutSync();
+  var used=p3ScoutRows.map(function(x){ return x.pest; });
+  var next=Object.keys(P3Core.PESTS).filter(function(k){ return used.indexOf(k)<0; })[0]||'other';
+  p3ScoutRows.push({pest:next, pestOther:'', pctFound:'', decision:''}); p3RenderScoutRows(); p3Preview();
+}
+function p3ScoutDel(i){ p3ScoutSync(); p3ScoutRows.splice(i,1); p3RenderScoutRows(); p3Preview(); }
+function p3ScoutItems(){
+  p3ScoutSync();
+  return p3ScoutRows.map(function(x){ var n=x.pctFound===''?null:parseFloat(x.pctFound); return {pest:x.pest, pestOther:x.pest==='other'?String(x.pestOther).trim():'', pctFound:n, decision:x.decision}; });
 }
 function p3TogglePlant(){ var a=srV('p3-activity'), b=document.getElementById('p3-plant-box'); if(b) b.style.display=(a==='plant'||a==='replant')?'':'none'; }
 
@@ -4710,9 +4764,9 @@ function p3Collect(){
   } else if(p3Type==='population'){
     r.plantsPerM=p3Num('p3-pop-pm'); r.rowSpacingCm=p3Num('p3-pop-row');
   } else if(p3Type==='scout'){
-    r.pest=srV('p3-pest'); r.pestOther=r.pest==='other'?srV('p3-pestOther').trim():'';
-    r.pctFound=p3Num('p3-pct'); r.samplePoints=p3Num('p3-points');
-    r.timing=srV('p3-timing'); r.decision=srV('p3-decision');
+    var s0=p3ScoutItems()[0]||{};
+    r.pest=s0.pest; r.pestOther=s0.pestOther; r.pctFound=s0.pctFound; r.samplePoints=p3Num('p3-points');
+    r.timing=srV('p3-timing'); r.decision=s0.decision;
   } else {
     r.activity=srV('p3-activity');
     if(r.activity==='plant'||r.activity==='replant'){ r.seedsPerMeter=p3Num('p3-spm'); r.rowSpacingCm=p3Num('p3-row'); r.seedKg=p3Num('p3-seedKg'); r.variety=srV('p3-variety').trim(); }
@@ -4739,9 +4793,15 @@ function p3Preview(){
     if(pe) lines.push('🌱 <b>'+p3Fmt(pe.plantsPerHa,0)+'</b> ต้น/ฮ. <span class="sr-sub">('+p3Fmt(pe.plantsPerM)+' ต้น/ม. ÷ แถว '+p3Fmt(r.rowSpacingCm)+' ซม.)</span>');
   }
   if(r.type==='scout' && r.date && r.pest){
-    var ev=P3Core.scoutEval(r,cfg);
-    lines.push('🎯 เกณฑ์ '+(ev.threshold===null?'—':'<b>'+p3Fmt(ev.threshold)+'%</b> <span class="sr-sub">(DAE '+(ev.dap<=40?'≤':'>')+' '+ev.splitDae+')</span>'));
-    if(r.pctFound!==null) lines.push('ผล: <span class="sr-tag '+P3_RESULT_CLS[ev.result]+'">'+P3Core.RESULTS[ev.result]+'</span>'+(ev.result==='reached'?' <span class="sr-sub">พิจารณาขอพ่น (SR-01)</span>':''));
+    var items=p3ScoutItems();
+    items.forEach(function(it){
+      var x={date:r.date, pest:it.pest, pctFound:it.pctFound}, ev=P3Core.scoutEval(x,cfg);
+      var th=ev.threshold===null?'—':'<b>'+p3Fmt(ev.threshold)+'%</b> <span class="sr-sub">(DAE '+(ev.dap<=40?'≤':'>')+' '+ev.splitDae+')</span>';
+      var res=it.pctFound!==null&&!isNaN(it.pctFound)?'ผล: <span class="sr-tag '+P3_RESULT_CLS[ev.result]+'">'+P3Core.RESULTS[ev.result]+'</span>'+(ev.result==='reached'?' <span class="sr-sub">พิจารณาขอพ่น (SR-01)</span>':''):'';
+      if(items.length>1) lines.push('🎯 <b>'+srE(p3PestName(it))+'</b> · เกณฑ์ '+th+(res?' · '+res:''));
+      else { lines.push('🎯 เกณฑ์ '+th); if(res) lines.push(res); }
+    });
+    if(items.length>1) lines.push('<span class="sr-sub">บันทึกแยก '+items.length+' รายการ (1 ชนิด = 1 รายการ)'+(r.photos.length?' · รูปแนบกับชนิดแรก':'')+'</span>');
   }
   if(r.type==='landprep_plant' && r.seedsPerMeter && r.rowSpacingCm) lines.push('🌱 ≈ <b>'+p3Fmt(P3Core.seedsPerHa(r.seedsPerMeter,r.rowSpacingCm),0)+'</b> เมล็ด/ฮ. · <b>'+p3Fmt(P3Core.seedsPerRai(r.seedsPerMeter,r.rowSpacingCm),0)+'</b> เมล็ด/ไร่');
   if(r.type==='landprep_plant' && r.seedKg>0){ var sk=P3Core.seedKgOf(r,cfg); lines.push('⚖️ เมล็ดพันธุ์ <b>'+p3Fmt(sk.kgPerHa)+'</b> กก./ฮ. · <b>'+p3Fmt(sk.kgPerRai)+'</b> กก./ไร่ <span class="sr-sub">(รวมแปลง '+p3Fmt(sk.totalKg,1)+' กก.)</span>'); }
@@ -4749,7 +4809,9 @@ function p3Preview(){
 }
 function p3Save(){
   if(_p3Busy){ toast('⏳ รอย่อรูปให้เสร็จก่อน'); return; }
-  var r=p3Collect(), err=P3Core.validate(r,p3Cfg(),todayISO()), eb=document.getElementById('p3-err');
+  var r=p3Collect(), eb=document.getElementById('p3-err');
+  var batch=(r.type==='scout'&&!p3EditId)?P3Core.scoutBatch(r,p3ScoutItems(),p3Cfg(),todayISO()):null;   // สำรวจใหม่: หลายชนิด → หลายเรคอร์ด
+  var err=batch?batch.errors:P3Core.validate(r,p3Cfg(),todayISO()), added=[];
   if(err.length){ eb.innerHTML='⚠️ '+err.map(srE).join('<br>⚠️ '); eb.style.display='block'; return; }
   eb.style.display='none';
   var now=new Date().toISOString();
@@ -4761,16 +4823,16 @@ function p3Save(){
     r.updatedAt=now; r.editCount=(o.editCount||0)+1;
     p3Recs[i]=r;
   } else {
-    r.id=uid('P3'); r.time=nowHM(); r.source='manual'; r.createdAt=now; r.updatedAt=now;
-    p3Recs.push(r);
+    added=batch?batch.records:[r];
+    added.forEach(function(x){ x.id=uid('P3'); x.time=nowHM(); x.source='manual'; x.createdAt=now; x.updatedAt=now; p3Recs.push(x); });
   }
   try{ localStorage.setItem(P3_WHO_KEY,r.recorder); }catch(e){}
   p3Persist();
   p3PhotoDel(p3RemovedPhotoIds);            // รูปเดิมที่ถูกเอาออกตอนแก้ไข
   p3NewPhotoIds=[]; p3RemovedPhotoIds=[];   // รูปใหม่เป็นของเรคอร์ดแล้ว
-  p3CloudPush(r);
+  (p3EditId?[r]:added).forEach(p3CloudPush);
   if(r.photos.some(function(p){ return !p.driveUrl; })) setTimeout(p3UploadPending,1500);
-  toast(p3EditId?'✅ แก้ไขแล้ว':'✅ บันทึกแล้ว');
+  toast(p3EditId?'✅ แก้ไขแล้ว':(added.length>1?'✅ บันทึกแล้ว '+added.length+' รายการ':'✅ บันทึกแล้ว'));
   var keepType=p3Type; p3Reset(); p3SetType(keepType);
 }
 function p3Edit(id){
