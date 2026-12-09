@@ -1153,6 +1153,25 @@ var P3Core = (function(){
     out.totalMm=out.waterMm+out.rainMm;
     return out;
   }
+  // ปุ๋ยที่ใส่แล้ว: รายครั้ง + สะสม — ธาตุอาหาร N / P₂O₅ / K₂O ต่อไร่ (N,P2O5,K2O) และต่อ ฮ. (NHa,P2O5Ha,K2OHa)
+  // ปุ๋ยที่ไม่ทราบสูตร (known=false) ไม่นับธาตุอาหาร และรวมชื่อไว้ใน unknown
+  function fertSeries(recs,cfg,upTo,ferts){
+    cfg=cfgWith(cfg);
+    var events=[], unknown=[], cum={N:0,P2O5:0,K2O:0,NHa:0,P2O5Ha:0,K2OHa:0};
+    (recs||[]).filter(function(r){ return r.type==='fertilizer' && (!upTo || r.date<=upTo); }).sort(function(a,b){
+      if(a.date!==b.date) return a.date<b.date?-1:1; var ca=String(a.createdAt||''), cb=String(b.createdAt||''); return ca<cb?-1:ca>cb?1:0; })
+    .forEach(function(r){
+      var c=fertOf(r,findFert(r.product,ferts),cfg); if(!c) return;
+      var known=c.N!==null && c.N!==undefined;
+      if(!known && unknown.indexOf(r.product)<0) unknown.push(r.product);
+      var e={date:r.date, dae:dae(r.date,cfg), stage:stage(dap(r.date,cfg)), product:r.product, method:r.method||'', totalKg:c.totalKg, known:known,
+        N:c.N||0, P2O5:c.P2O5||0, K2O:c.K2O||0, NHa:c.NHa||0, P2O5Ha:c.P2O5Ha||0, K2OHa:c.K2OHa||0};
+      ['N','P2O5','K2O','NHa','P2O5Ha','K2OHa'].forEach(function(k){ cum[k]+=e[k]; });
+      e.c={}; Object.keys(cum).forEach(function(k){ e.c[k]=cum[k]; });   // ยอดสะสม ณ ครั้งนี้ (รวมครั้งนี้)
+      events.push(e);
+    });
+    return {events:events, cum:cum, unknown:unknown, areaHa:cfg.plotAreaHa, areaRai:cfg.plotAreaRai};
+  }
 
   // ตรวจข้อมูล → [] = ผ่าน, มิฉะนั้นเป็นรายการข้อความ
   function validate(r,cfg,today){
@@ -1417,7 +1436,7 @@ var P3Core = (function(){
     fertOf:fertOf, dae:dae, popCalc:popCalc, popEval:popEval, latestPop:latestPop,
     FORM_TYPES:FORM_TYPES, SPRAY_TYPES:SPRAY_TYPES, reminders:reminders, PHOTO:PHOTO, fitSize:fitSize, summaryText:summaryText,
     cfgWith:cfgWith, addDays:addDays, daysBetween:daysBetween, dap:dap, stage:stage, findFert:findFert,
-    fertCalc:fertCalc, seedsPerRai:seedsPerRai, seedsPerHa:seedsPerHa, sprayPerRai:sprayPerRai, cumulative:cumulative, validate:validate, scoutBatch:scoutBatch, seedRecords:seedRecords};
+    fertCalc:fertCalc, seedsPerRai:seedsPerRai, seedsPerHa:seedsPerHa, sprayPerRai:sprayPerRai, cumulative:cumulative, fertSeries:fertSeries, validate:validate, scoutBatch:scoutBatch, seedRecords:seedRecords};
 })();
 if (typeof module!=='undefined' && module.exports) module.exports = P3Core;
 </script>
@@ -1521,7 +1540,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.64.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.65.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -4925,10 +4944,10 @@ function p3Legend(items){ return '<div style="display:flex;flex-wrap:wrap;gap:12
 function p3Empty(t){ return '<div class="sr-sub" style="text-align:center;padding:14px 0">'+t+'</div>'; }
 function p3SetChartPest(i){ var s=P3Core.scoutSeries(p3Recs,p3Cfg(),todayISO()); if(s.pests[i]) p3ChartPest=s.pests[i].key; p3RenderCharts(); }
 // แสดง 2 จุด: (1) ใต้แถบกรองไทม์ไลน์ ตามตัวกรองที่กด (น้ำ / สำรวจ / นับต้น)  (2) ใต้ปุ่มบันทึก ตามกิจกรรมที่เลือกในฟอร์ม
-function p3ChartFor(type){ return type==='scout' ? p3ScoutChart() : type==='irrigation' ? p3WaterChart() : type==='population' ? p3PopChart() : ''; }
+function p3ChartFor(type){ return type==='scout' ? p3ScoutChart() : type==='irrigation' ? p3WaterChart() : type==='population' ? p3PopChart() : type==='fertilizer' ? p3FertChart() : ''; }
 function p3RenderCharts(){
   var top=document.getElementById('p3-tl-chart');
-  if(top){ var h=p3ChartFor({w:'irrigation', k:'scout', p:'population'}[p3TlFilter]); top.innerHTML=h?'<div style="margin-bottom:12px">'+h+'</div>':''; }
+  if(top){ var h=p3ChartFor({w:'irrigation', k:'scout', p:'population', f:'fertilizer'}[p3TlFilter]); top.innerHTML=h?'<div style="margin-bottom:12px">'+h+'</div>':''; }
   var box=document.getElementById('p3-charts'); if(box) box.innerHTML=p3ChartFor(p3Type);
 }
 function p3ScoutChart(){
@@ -5012,7 +5031,42 @@ function p3WaterChart(){
   return p3ChartCard(title,tiles+'<div class="sr-sub">รายวัน 14 วันล่าสุด (มม.)</div>'+p3Svg(128,b,'กราฟแท่งน้ำรายวัน แยก '+irrName+' และน้ำฝน')
     +'<div class="sr-sub" style="margin-top:8px">สะสมตั้งแต่เริ่มฤดู (มม.)</div>'+p3Svg(116,c,'กราฟพื้นที่น้ำสะสม แยก '+irrName+' และน้ำฝน'));
 }
-function p3PopChart(){
+// ปุ๋ยที่ใส่แล้ว: ธาตุอาหาร N / P₂O₅ / K₂O ต่อไร่ และต่อเฮกตาร์ — กราฟแท่งกลุ่ม: "สะสม" + 4 ครั้งล่าสุด
+var P3_NUT=[['N','N',P3_CH.blue],['P2O5','P₂O₅',P3_CH.orange],['K2O','K₂O',P3_CH.aqua]];
+function p3NutFmt(v){ return v>=10?p3Fmt(v,0):v>=1?p3Fmt(v,1):p3Fmt(v,2); }
+// กราฟเดียว: แท่ง = ธาตุอาหารสะสม ณ วันที่ใส่ปุ๋ยแต่ละครั้ง (ล่าสุด 6 ครั้ง) · แกนซ้าย กก./ฮ. · แกนขวา กก./ไร่ (สเกลเดียวกัน ไร่ = ฮ. ÷ 6.25)
+function p3FertBars(cats,max,raiPerHa){
+  var Y=function(v){ return 118-v/max*100; }, b='', n=cats.length, slot=280/Math.max(n,4), bw=Math.min(18,(slot-8)/3), gap=2;
+  [0,max/2,max].forEach(function(v){ b+=p3SvgLine(42,Y(v),322,Y(v))+p3SvgText(36,Y(v)+4,p3NutFmt(v),'end')+p3SvgText(328,Y(v)+4,p3NutFmt(v/raiPerHa),'start'); });
+  b+=p3SvgText(36,10,'กก./ฮ.','end',P3_CH.mu)+p3SvgText(358,10,'กก./ไร่','end',P3_CH.mu);
+  cats.forEach(function(c,i){
+    var gw=3*bw+2*gap, x0=42+i*slot+(slot-gw)/2;
+    if(i===n-1) b+='<rect x="'+(42+i*slot+1).toFixed(1)+'" y="18" width="'+(slot-2).toFixed(1)+'" height="100" rx="4" fill="rgba(0,0,0,.05)"/>';
+    P3_NUT.forEach(function(nu,j){
+      var v=c.c[nu[0]+'Ha'], x=x0+j*(bw+gap), h=Math.max(v>0?1:0,118-Y(v));
+      b+='<rect x="'+x.toFixed(1)+'" y="'+(118-h).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="2" fill="'+nu[2]+'"><title>'+srE(c.title+' · '+nu[1]+' สะสม '+p3Fmt(v,1)+' กก./ฮ. = '+p3Fmt(c.c[nu[0]],2)+' กก./ไร่')+'</title></rect>'
+        +'<text x="'+(x+bw/2).toFixed(1)+'" y="'+(118-h-3).toFixed(1)+'" text-anchor="middle" fill="'+P3_CH.ink+'" font-size="9" stroke="#fff" stroke-width="2.5" paint-order="stroke">'+p3NutFmt(v)+'</text>';
+    });
+    var cx=42+i*slot+slot/2;
+    b+=p3SvgText(cx,132,c.label,'middle',i===n-1?P3_CH.ink:P3_CH.mu)+'<text x="'+cx.toFixed(1)+'" y="144" text-anchor="middle" fill="'+P3_CH.mu+'" font-size="9">'+srE(c.sub)+'</text>';
+  });
+  return p3Svg(150,b,'กราฟแท่งธาตุอาหาร N P₂O₅ K₂O สะสม แกนซ้าย กก./ฮ. แกนขวา กก./ไร่');
+}
+function p3FertChart(){
+  var cfg=p3Cfg(), S=P3Core.fertSeries(p3Recs,cfg,todayISO(),p3Ferts()), title='🧪 ธาตุอาหารสะสมจากปุ๋ยที่ใส่แล้ว (N-P-K)';
+  if(!S.events.length) return p3ChartCard(title,p3Empty('ยังไม่มีการใส่ปุ๋ย'));
+  var known=S.events.filter(function(e){ return e.known; });
+  var note=S.unknown.length?'<div class="sr-sub" style="margin-top:6px">⚠️ ไม่ทราบสูตร N-P-K ของ '+S.unknown.map(srE).join(', ')+' — ไม่นับธาตุอาหาร</div>':'';
+  if(!known.length) return p3ChartCard(title,p3Empty('ปุ๋ยที่ใส่ยังไม่มีสูตร N-P-K')+note);
+  var shown=known.slice(-6), max=p3Nice(Math.max(S.cum.NHa,S.cum.P2O5Ha,S.cum.K2OHa)*1.15);
+  var cats=shown.map(function(e){ return {label:p3ThDate(e.date), sub:String(e.product).replace(/^DAP\s+/,'').slice(0,10), title:p3ThDate(e.date)+' '+e.product, c:e.c}; });
+  var tile=function(k){ return '<td style="text-align:right;padding:2px 6px;font-weight:700">'+p3NutFmt(S.cum[k])+'</td>'; };
+  var tbl='<table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px"><tr style="color:var(--muted)"><td></td>'+P3_NUT.map(function(n){ return '<td style="text-align:right;padding:2px 6px"><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:'+n[2]+';margin-right:4px"></i>'+n[1]+'</td>'; }).join('')+'</tr>'
+    +'<tr><td style="color:var(--muted)">สะสม กก./ไร่</td>'+P3_NUT.map(function(n){ return tile(n[0]); }).join('')+'</tr>'
+    +'<tr><td style="color:var(--muted)">สะสม กก./ฮ.</td>'+P3_NUT.map(function(n){ return tile(n[0]+'Ha'); }).join('')+'</tr></table>';
+  return p3ChartCard(title,tbl+p3FertBars(cats,max,cfg.raiPerHa)
+    +'<div class="sr-sub" style="margin-top:4px">แท่ง = ยอดสะสมถึงวันที่ใส่ปุ๋ยแต่ละครั้ง · แกนซ้าย กก./ฮ. แกนขวา กก./ไร่ · พื้นที่ '+p3Fmt(cfg.plotAreaHa)+' ฮ. = '+p3Fmt(cfg.plotAreaRai)+' ไร่'+(known.length>shown.length?' · แสดง '+shown.length+' ครั้งล่าสุดจาก '+known.length+' ครั้ง':'')+'</div>'+note);
+}function p3PopChart(){
   var S=P3Core.popSeries(p3Recs,p3Cfg(),todayISO()), title='🌱 นับต้น (ต้น/ฮ.)';
   if(!S.points.length) return p3ChartCard(title,p3Empty('ยังไม่มีการนับต้น'+(S.seed?' · เมล็ดที่ปลูก '+p3Fmt(S.seed.perHa,0)+'/ฮ.':'')));
   var pts=S.points.slice(-6), max=p3Nice(Math.max.apply(null,pts.map(function(p){ return p.perHa; }).concat([S.seed?S.seed.perHa:0]))*1.12);
