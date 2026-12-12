@@ -84,7 +84,8 @@ function cuBuild_() {
       p: e.plot, c: e.crop, s: e.period, m: e.sprayer, t: e.activity,
       x: e.chems.map(function (c) { return [c.name, c.unit, Math.round(c.qty * 1000) / 1000]; }),
       h: Math.round(e.rent * 100) / 100,    // ค่าจ้าง/ค่าเช่า (USD) จากคอลัมน์ I "Rental costs (USD)" — 0 = ไม่มี
-      k: e.kind                              // ประเภทงาน จากคอลัมน์ H "Spread / Spray" — '' = ไม่ระบุ
+      k: e.kind,                             // ประเภทงาน จากคอลัมน์ H "Spread / Spray" — '' = ไม่ระบุ
+      w: e.water                             // น้ำ (ลิตร/Ha) จากคอลัมน์ "Water (L/Ha)" — 0 = ไม่ได้กรอก
     };
   });
   return { ok: true, updated: Utilities.formatDate(new Date(), tz, "yyyy-MM-dd'T'HH:mm"), events: events };
@@ -175,10 +176,11 @@ function cuParseEvents(data, periods) {
   }
   var cDate = col('Date'), cPlot = col('Plot'), cCrop = col('Crop'), cPer = col('Crop period'),
       cSpr = col('Type Sprayer'), cAct = col('Activity'), cAction = col('Action Day');
-  var cRent = -1, cKind = -1;                           // หาจากชื่อหัวคอลัมน์ (ย้ายตำแหน่งได้): I "Rental costs (USD)", H "Spread / Spray"
+  var cRent = -1, cKind = -1, cWater = -1;              // หาจากชื่อหัวคอลัมน์ (ย้ายตำแหน่งได้): I "Rental costs (USD)", H "Spread / Spray", P "Water (L/Ha)"
   for (var hc = 0; hc < h.length; hc++) {
     if (cRent < 0 && /^rental cost/i.test(h[hc])) cRent = hc;
     if (cKind < 0 && /^spread\s*\/\s*spray/i.test(h[hc])) cKind = hc;
+    if (cWater < 0 && /^water\s*\(/i.test(h[hc])) cWater = hc;
   }
   var chemStart = cAction >= 0 ? cAction + 1 : 16;      // สารเคมีเริ่มหลังคอลัมน์ Action Day
   var chems = [];
@@ -204,10 +206,18 @@ function cuParseEvents(data, periods) {
       activity: cAct >= 0 ? String(row[cAct] || '').trim() : '',
       chems: used,
       rent: cRent >= 0 ? cuNum(row[cRent]) : 0,
-      kind: cKind >= 0 ? String(row[cKind] || '').trim() : ''
+      kind: cKind >= 0 ? String(row[cKind] || '').trim() : '',
+      water: cWater >= 0 ? cuWater(row[cWater]) : 0
     });
   }
   return out;
+}
+
+/** น้ำ L/Ha: ช่องนี้เดิมเป็น "Workday plan" (เก็บวันที่) — ค่าที่เป็นวันที่ หรือเลขลำดับวันที่ ไม่นับเป็นปริมาณน้ำ */
+function cuWater(v) {
+  if (v instanceof Date) return 0;
+  var n = cuNum(v);
+  return n > 0 && n < 10000 ? n : 0;
 }
 
 /* node test export (ไม่มีผลใน Apps Script) */

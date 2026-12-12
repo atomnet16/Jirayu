@@ -1542,7 +1542,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.66.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.67.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -5592,8 +5592,8 @@ function cuSummaryHtml(R){
   var chems=ord.map(function(k){ return ch[k]; });
   var h='<div class="cus'+(land?' land':'')+'"><div class="cus-hd"><div><div class="k">MEGA FARM • SPRAYER OPERATION</div><h1>สรุปการใช้สารเคมีรายแปลง</h1>'
     +'<div class="per">Crop period: <b>'+cuEsc(R.s)+'</b>'+(cuCropLabel(R)?'  ·  พืช: <b>'+cuEsc(cuCropLabel(R))+'</b>':'')+'</div></div><div class="pl"><span>แปลง</span><b>'+cuEsc(R.p)+'</b></div></div><div class="cus-body"><div class="cus-fit">';
-  var logT=function(rows){ return '<table class="cus-log"><colgroup><col style="width:60px"><col style="width:110px"><col></colgroup><tr><th>ครั้งที่</th><th>วันที่</th><th>Activity</th></tr>'
-    +rows.map(function(e){ return '<tr><td class="no">#'+e.no+'</td><td>'+fd(e.d)+'</td><td>'+cuEsc(e.t||'-')+'</td></tr>'; }).join('')+'</table>'; };
+  var logT=function(rows){ return '<table class="cus-log"><colgroup><col style="width:60px"><col style="width:110px"><col><col style="width:92px"></colgroup><tr><th>ครั้งที่</th><th>วันที่</th><th>Activity</th><th style="text-align:right">น้ำ (L/Ha)</th></tr>'
+    +rows.map(function(e){ return '<tr><td class="no">#'+e.no+'</td><td>'+fd(e.d)+'</td><td>'+cuEsc(e.t||'-')+'</td><td class="m">'+(e.w>0?fq(e.w):'-')+'</td></tr>'; }).join('')+'</table>'; };
   var half=Math.ceil(R.ev.length/2);
   if(!R.ev.length) h+='<div class="cus-sec">ไม่มีการพ่นสารเคมี</div>';
   else h+='<div class="cus-sec">① บันทึกการพ่นแต่ละครั้ง</div>'+(R.ev.length>8?'<div class="cus-two">'+logT(R.ev.slice(0,half))+logT(R.ev.slice(half))+'</div>':logT(R.ev))
