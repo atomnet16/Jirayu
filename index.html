@@ -416,6 +416,12 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
       <div class="fe">รับสารเข้าคลัง</div>
       <span class="badge" style="background:rgba(26,107,54,.15);color:var(--acc)">ST-01</span>
     </div>
+    <div class="fcard" onclick="showForm('rt')">
+      <div style="width:78px;height:78px;display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:2px">↩️</div>
+      <div class="fk">ប្រគល់ថ្នាំត្រឡប់</div>
+      <div class="fe">คืนสารจากรถเข้าคลัง</div>
+      <span class="badge" style="background:rgba(26,107,54,.15);color:var(--acc)">RT-01</span>
+    </div>
     <div class="fcard ctr" onclick="showForm('cu'); cuOpen();">
       <div style="width:78px;height:78px;display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:2px">📋</div>
       <div class="fk">របាយការណ៍ចំការ</div>
@@ -615,6 +621,29 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
   <button class="sbtn" style="background:var(--acc)" onclick="submitST()">✓ រក្សាទុក (บันทึกรับเข้าคลัง)</button>
 </div>
 
+<div class="fw" id="fw-rt">
+  <div class="fhdr">
+    <button class="back" onclick="hideForm()">← ត្រឡប់</button>
+    <div class="ftitle">↩️ ប្រគល់ថ្នាំត្រឡប់ (คืนสารจากรถเข้าคลัง)</div>
+    <span class="badge" style="background:rgba(26,107,54,.15);color:var(--acc)">RT-01</span>
+  </div>
+  <div class="g2">
+    <div class="grp"><label>Date</label><input type="date" id="rt-date"></div>
+    <div class="grp"><label>អ្នកប្រគល់ (ผู้คืน)</label><input type="text" id="rt-by" placeholder="ชื่อผู้คืน"></div>
+  </div>
+  <div class="g2">
+    <div class="grp"><label>អ្នកទទួល (ผู้รับเข้าคลัง)</label><input type="text" id="rt-recv" placeholder="ชื่อผู้รับ"></div>
+    <div class="grp"><label>เหตุผล</label><input type="text" id="rt-reason" placeholder="เช่น ผสมเหลือ / ยกเลิกพ่น"></div>
+  </div>
+  <div class="grp">
+    <div class="chem-hdr"><label>ថ្នាំគីមី (สารที่คืนเข้าคลัง)</label><span class="chem-count" id="rt-chem-count">0 ชนิด</span></div>
+    <div id="rt-chem-rows"></div>
+    <button class="abtn" style="color:var(--acc)" onclick="rtAddChem()">+ បន្ថែមថ្នាំ (เพิ่มสารอีกชนิด)</button>
+  </div>
+  <div class="grp"><label>Note</label><input type="text" id="rt-note" placeholder="..."></div>
+  <button class="sbtn" style="background:var(--acc)" onclick="submitRT()">✓ រក្សាទុក (บันทึกคืนสารเข้าคลัง)</button>
+</div>
+
 <div class="fw" id="fw-stk">
   <div class="fhdr">
     <button class="back" onclick="hideForm()">← ត្រឡប់</button>
@@ -627,6 +656,7 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
     <button type="button" class="stk-b" id="stk-png-btn" style="background:var(--acc)" onclick="stkReport()">📷 รายงาน PNG</button>
     <button type="button" class="stk-b" id="stk-xls-btn" style="background:var(--acc)" onclick="stkExcel()">📊 Excel</button>
     <button type="button" class="stk-b" style="background:var(--teal)" onclick="stkGoReceive()">📥 รับเข้าคลัง</button>
+    <button type="button" class="stk-b" style="background:var(--teal)" onclick="document.getElementById('fw-stk').classList.remove('on'); showForm('rt')">↩️ คืนสารจากรถ</button>
   </div>
   <input type="text" id="stk-q" placeholder="ค้นหาชื่อสาร..." oninput="stkRender()" style="margin-bottom:6px">
   <label style="font-size:12px;display:flex;align-items:center;gap:6px;margin-bottom:8px"><input type="checkbox" id="stk-all" onchange="stkRender()" style="width:auto"> แสดงสารที่ยังไม่เริ่มนับด้วย</label>
@@ -1545,7 +1575,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.70.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.71.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -1631,12 +1661,12 @@ function loadLocal() {
 function keepMxOnly(arr) {
   // แอปนี้เก็บ 2 ชนิด: 'mx' (ผสม/เบิกหน้าแปลง) และ 'ld' (โหลดสารขึ้นรถ)
   // ชนิดอื่นที่หลงเหลือจากเวอร์ชันเก่าถูกสำรองไว้ก่อนตัดทิ้ง — สำรองได้หลายครั้ง
-  var legacy = arr.filter(function(r){ return r.type && r.type!=='mx' && r.type!=='ld' && r.type!=='st'; });
+  var legacy = arr.filter(function(r){ return r.type && r.type!=='mx' && r.type!=='ld' && r.type!=='st' && r.type!=='rt'; });
   if (legacy.length) {
     try { localStorage.setItem('mf_legacy_backup_'+Date.now(), JSON.stringify(legacy)); } catch(e) {}
   }
   // 'st' (ST-01 รับเข้าคลัง) ต้องเก็บไว้ด้วย — เดิมถูกตัดทิ้งตอนโหลดหน้าใหม่ ใบที่ยังไม่ได้ส่งจึงไม่ถูกส่ง
-  return arr.filter(function(r){ return r.type==='mx' || r.type==='ld' || r.type==='st'; });
+  return arr.filter(function(r){ return r.type==='mx' || r.type==='ld' || r.type==='st' || r.type==='rt'; });
 }
 // กู้ ST-01 ที่เคยถูกตัดทิ้งลง mf_legacy_backup_* — ทำครั้งเดียว (คงสถานะ cloudSynced เดิม: ใบที่ยังไม่ส่งจะถูกส่ง, ใบที่ส่งแล้วจับคู่กับชีตตาม ID)
 function restoreLegacyST(arr) {
@@ -1744,7 +1774,7 @@ function sanitizeAllChems(ac, max) {
   });
   return clean;
 }
-function chemMaxFor(r) { return (r && (r.type === 'ld' || r.type === 'st')) ? LD_MAX : 2000; }
+function chemMaxFor(r) { return (r && (r.type === 'ld' || r.type === 'st' || r.type === 'rt')) ? LD_MAX : 2000; }
 
 function renderSettings() {
   var lsEl = document.getElementById('set-last-sync');
@@ -1811,8 +1841,9 @@ function showForm(f) {
     if (f==='mx') { mxTanks=[{chems:[{n:'',q:''}]}]; renderTanks(); try{ if(typeof srMxRefresh==='function') srMxRefresh(); }catch(e){} }
     if (f==='ld') { ldResetForm(); }
     if (f==='st') { stReset(); }
+    if (f==='rt') { rtReset(); }
   }
-  if (f==='ld' || f==='mx' || f==='st') { try { stkLoad(false); } catch(e) {} }
+  if (f==='ld' || f==='mx' || f==='st' || f==='rt') { try { stkLoad(false); } catch(e) {} }
   document.getElementById('fw-'+f).classList.add('on');
 }
 function hideForm() {
@@ -1890,7 +1921,7 @@ function editRecord(id) {
   var pin = window.prompt('Admin PIN (Edit data):','');
   if (pin===null) return;
   if (pin!==ADMIN_PIN){toast('❌ Wrong PIN');return;}
-  var f = (rec.type==='ld') ? 'ld' : (rec.type==='st' ? 'st' : 'mx');
+  var f = (rec.type==='ld') ? 'ld' : (rec.type==='st' ? 'st' : (rec.type==='rt' ? 'rt' : 'mx'));
   editId = id;
   editMode = true;
   showForm(f);
@@ -1898,7 +1929,7 @@ function editRecord(id) {
   // Show edit banner
   var banner=document.getElementById('edit-banner');
   if(banner){banner.style.display='block';document.getElementById('edit-id-label').textContent=id;}
-  if (f==='ld') populateLDForm(rec); else if (f==='st') populateSTForm(rec); else populateMXForm(rec);
+  if (f==='ld') populateLDForm(rec); else if (f==='st') populateSTForm(rec); else if (f==='rt') populateRTForm(rec); else populateMXForm(rec);
   toast('✏️ Editing '+id);
 }
 
@@ -2044,7 +2075,7 @@ function cloudRead(cb) {
   window[cbName] = function(data) { cleanup(); cb((data&&data.ok)?data:null); };
   s.onerror = function() { cleanup(); cb(null); };
   // ★ ขอเฉพาะ MX-01 + LD-01 — backend ข้ามชีตอื่นทั้งหมด ทำให้ doGet เร็วพอสำหรับ timeout
-  s.src = SCRIPT_URL+'?action=getAll&sheets=MX-01,LD-01,ST-01&callback='+cbName+'&t='+Date.now();
+  s.src = SCRIPT_URL+'?action=getAll&sheets=MX-01,LD-01,ST-01,RT-01&callback='+cbName+'&t='+Date.now();
   document.head.appendChild(s);
 }
 function cloudWrite(payload) {
@@ -2099,7 +2130,13 @@ function cloudSync() {
     return {id:r.id,date:normalizeDate(r.date)||r.date,ref:r.ref||'',receiver:r.receiver||'',approver:'',
             chemicals:stChemArr(r),note:r.note||'',createdAt:r.createdAt||'',updatedAt:r.updatedAt||r.createdAt||''};
   });
+  // ★ RT-01 — คืนสารจากรถเข้าคลัง (Chemicals เป็น JSON [{n,q}] เหมือน ST-01)
+  var rt = records.filter(function(r){return r.type==='rt' && !r.cloudSynced;}).map(function(r){
+    return {id:r.id,date:normalizeDate(r.date)||r.date,reason:r.reason||'',returnedBy:r.returnedBy||'',receiver:r.receiver||'',
+            chemicals:stChemArr(r),note:r.note||'',createdAt:r.createdAt||'',updatedAt:r.updatedAt||r.createdAt||''};
+  });
   var _push={};
+  if (rt.length) _push['RT-01']=rt;
   if (mx.length) _push['MX-01']=mx;
   if (ld.length) _push['LD-01']=ld;
   if (st.length) _push['ST-01']=st;
@@ -2161,6 +2198,17 @@ function cloudSync() {
       r.createdAt=r.createdAt||r.CreatedAt||''; r.updatedAt=r.updatedAt||r.UpdatedAt||'';
       cloud.push(r);
     });
+    // ★ RT-01 จากคลาวด์ (คืนสารเข้าคลัง)
+    var hasRtCloud = !!data['RT-01'];
+    (data['RT-01']||[]).forEach(function(r){
+      if (!(r.id||r.ID)) return;
+      r.id=r.id||r.ID; r.type='rt';
+      r.date=normalizeDate(r.date||r.Date);
+      r.reason=r.reason||r.Reason||''; r.returnedBy=r.returnedBy||r.ReturnedBy||''; r.receiver=r.receiver||r.Receiver||''; r.note=r.note||r.Note||'';
+      r.allChems=stChemMap(safeJ(r.chemicals||r.Chemicals));
+      r.createdAt=r.createdAt||r.CreatedAt||''; r.updatedAt=r.updatedAt||r.UpdatedAt||'';
+      cloud.push(r);
+    });
     if (cloud.length===0) { setSyncUI(false); return; }
     // Retry delete: record ที่เคยกดลบแล้วแต่ยังค้างบน Google Sheet → ส่งคำสั่งลบซ้ำ
     // เลือกชีตปลายทางตามชนิดของ record (mx → MX-01, ld → LD-01)
@@ -2184,6 +2232,7 @@ function cloudSync() {
       // ถ้าคลาวด์ยังไม่รู้จัก LD-01 ห้ามดรอป LD ในเครื่อง (ไม่งั้นข้อมูลที่คีย์ไว้หายทันทีที่ sync)
       if (r.type==='ld' && !hasLdCloud) return true;
       if (r.type==='st' && !hasStCloud) return true;
+      if (r.type==='rt' && !hasRtCloud) return true;
       return !r.cloudSynced;
     });
     // ถ้า cloud ส่ง allChems ว่างมาแต่ local มีข้อมูล → คงค่า local ไว้ (ใช้ทั้ง mx และ ld)
@@ -2483,7 +2532,7 @@ function submitLD(){
 // ST-01 — รับสารเข้าคลัง (บวกสต๊อกคลัง; ตัวเลขสต๊อกคำนวณที่ Google Sheet แท็บ STOCK)
 // ═══════════════════════════════════════════════════════════
 var stChems=[{n:'',q:''}];
-function recSheet(r){ return r.type==='ld'?'LD-01':(r.type==='st'?'ST-01':'MX-01'); }
+function recSheet(r){ return r.type==='ld'?'LD-01':(r.type==='st'?'ST-01':(r.type==='rt'?'RT-01':'MX-01')); }
 function stChemMap(v){
   var ac={}, a=Array.isArray(v)?v:(v&&typeof v==='object'?Object.keys(v).map(function(k){ return {n:k,q:v[k]}; }):[]);
   a.forEach(function(c){ var q=parseFloat(c&&c.q); if(c&&c.n&&q>0) ac[c.n]=(ac[c.n]||0)+q; });
@@ -2538,6 +2587,65 @@ function submitST(){
   var chems=Object.keys(ac).map(function(k){ return {n:k,q:ac[k]}; });
   handleSave(rec,'ST-01',{id:rec.id,date:rec.date,ref:rec.ref,receiver:rec.receiver,approver:'',chemicals:chems,note:rec.note,createdAt:rec.createdAt});
   toast('✅ ST-01 '+(isEdit?'แก้ไขแล้ว':'บันทึกรับเข้าแล้ว')+' ('+rec.id+')');
+  setTimeout(function(){ try{ stkLoad(true); }catch(e){} }, 9000);
+}
+
+// ═══ RT-01 · คืนสารจากรถเข้าคลัง (รูปแบบเดียวกับ ST-01) — สต๊อก: บนรถ − , คลัง + ═══
+var rtChems=[{n:'',q:''}];
+function rtReset(){
+  rtChems=[{n:'',q:''}];
+  var d=document.getElementById('rt-date'); if(d) d.value=todayISO();
+  ['rt-by','rt-recv','rt-reason','rt-note'].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=''; });
+  rtRender();
+}
+function rtAddChem(){ rtChems.push({n:'',q:''}); rtRender(); }
+function rtRemChem(i){ rtChems.splice(i,1); if(!rtChems.length) rtChems=[{n:'',q:''}]; rtRender(); }
+function rtRender(){
+  var el=document.getElementById('rt-chem-rows'); if(!el) return;
+  var html='';
+  rtChems.forEach(function(c,i){
+    var u=(CHEMS.find(function(x){return x.n===c.n;})||{u:'—'}).u, sr=c.n?stkRow(c.n):null;
+    var onT=sr&&stkStarted(sr)?sr.tr:null, over=onT!==null&&parseFloat(c.q)>onT+1e-9;
+    html+='<div class="cr"><div style="display:flex;justify-content:space-between;margin-bottom:4px">'
+      +'<span style="font-size:10px;color:var(--muted)">Chemical #'+(i+1)+'</span>'
+      +(rtChems.length>1?'<button class="rm" onclick="rtRemChem('+i+')">✕</button>':'')+'</div>';
+    html+='<div onclick="openChem('+i+',\'rt\')" style="cursor:pointer"><input type="text" value="'+chemLabel(c.n)+'" placeholder="ជ្រើសសារធាតុ..." readonly style="cursor:pointer;margin-bottom:4px;color:'+(c.n?'var(--text)':'var(--faint)')+'"></div>';
+    html+='<div class="g2"><div><label>Qty ('+u+')</label><input type="number" step=".001" placeholder="0" value="'+(c.q||'')+'" oninput="rtChems['+i+'].q=this.value" onchange="rtChems['+i+'].q=this.value;rtRender()"></div>';
+    html+='<div><label>บนรถตอนนี้</label><input type="text" value="'+(onT!==null?stkFmt(onT)+' '+u:'—')+'" readonly style="color:'+(over?'var(--danger)':'var(--muted)')+'"></div></div>'
+      +(over?'<div style="font-size:10px;color:var(--danger);margin-top:3px">⚠️ คืนมากกว่าที่มีบนรถ</div>':'')+'</div>';
+  });
+  el.innerHTML=html;
+  var cnt=document.getElementById('rt-chem-count'); if(cnt) cnt.textContent=rtChems.filter(function(c){return c.n;}).length+' ชนิด';
+}
+function populateRTForm(rec){
+  document.getElementById('rt-date').value=rec.date||todayISO();
+  document.getElementById('rt-by').value=rec.returnedBy||'';
+  document.getElementById('rt-recv').value=rec.receiver||'';
+  document.getElementById('rt-reason').value=rec.reason||'';
+  document.getElementById('rt-note').value=rec.note||'';
+  var ac=sanitizeAllChems(rec.allChems||{}, LD_MAX);
+  rtChems=Object.keys(ac).map(function(k){ return {n:k,q:ac[k]}; });
+  if(!rtChems.length) rtChems=[{n:'',q:''}];
+  rtRender();
+}
+function submitRT(){
+  if (editId) { var _c=records.find(function(r){return r.id===editId;}); if(!_c||_c.type!=='rt'){ editId=null; editMode=false; } }
+  var ac={};
+  rtChems.forEach(function(c){ var q=parseFloat(c.q); if(c.n&&q>0) ac[c.n]=(ac[c.n]||0)+q; });
+  if(!Object.keys(ac).length){ toast('❌ ใส่สารเคมีและปริมาณอย่างน้อย 1 ชนิด'); return; }
+  var over=Object.keys(ac).filter(function(n){ var sr=stkRow(n); return sr&&stkStarted(sr)&&ac[n]>sr.tr+1e-9; });
+  if(over.length&&!window.confirm('คืนมากกว่าที่มีบนรถตามระบบ:\n'+over.map(chemLabel).join(', ')+'\n\nบันทึกต่อไหม?')) return;
+  var isEdit=!!editId;
+  var rec={id:uid('RT'),type:'rt',
+    date:document.getElementById('rt-date').value||todayISO(),
+    returnedBy:document.getElementById('rt-by').value.trim(),
+    receiver:document.getElementById('rt-recv').value.trim(),
+    reason:document.getElementById('rt-reason').value.trim(),
+    note:document.getElementById('rt-note').value.trim(),
+    allChems:ac, season:currentSeason, createdAt:new Date().toISOString()};
+  var chems=Object.keys(ac).map(function(k){ return {n:k,q:ac[k]}; });
+  handleSave(rec,'RT-01',{id:rec.id,date:rec.date,reason:rec.reason,returnedBy:rec.returnedBy,receiver:rec.receiver,chemicals:chems,note:rec.note,createdAt:rec.createdAt});
+  toast('✅ RT-01 '+(isEdit?'แก้ไขแล้ว':'บันทึกคืนสารแล้ว')+' ('+rec.id+')');
   setTimeout(function(){ try{ stkLoad(true); }catch(e){} }, 9000);
 }
 
@@ -2872,6 +2980,7 @@ function stkLoad(force, cb){
     stkRender(); renderTruckStock(); stkNegAlert();
     try{ if(document.getElementById('fw-ld').classList.contains('on')) renderLDChems(); }catch(e){}
     try{ if(document.getElementById('fw-st').classList.contains('on')) stRender(); }catch(e){}
+    try{ if(document.getElementById('fw-rt').classList.contains('on')) rtRender(); }catch(e){}
     try{ if(document.getElementById('fw-mx').classList.contains('on')) calcTotal(); }catch(e){}
     if(cb) cb();
   });
@@ -3172,6 +3281,7 @@ function buildChemList(q){
   var cur='';
   if(curChemForm==='ld'){ if(ldChems[curChemIdx]) cur=ldChems[curChemIdx].n; }
   else if(curChemForm==='st'){ if(stChems[curChemIdx]) cur=stChems[curChemIdx].n; }
+  else if(curChemForm==='rt'){ if(rtChems[curChemIdx]) cur=rtChems[curChemIdx].n; }
   else if(mxTanks[curTankIdx]&&mxTanks[curTankIdx].chems[curChemIdx]) cur=mxTanks[curTankIdx].chems[curChemIdx].n;
   var list=q?CHEMS.filter(function(c){return c.n.toLowerCase().indexOf(q)>=0||c.t.toLowerCase().indexOf(q)>=0;}):CHEMS;
   var html=list.map(function(c){
@@ -3185,6 +3295,10 @@ function selectChem(name){
   if(curChemForm==='st'){
     if(stChems[curChemIdx]) stChems[curChemIdx].n=name;
     stRender(); closeChem(); return;
+  }
+  if(curChemForm==='rt'){
+    if(rtChems[curChemIdx]) rtChems[curChemIdx].n=name;
+    rtRender(); closeChem(); return;
   }
   if(curChemForm==='ld'){
     if(ldChems[curChemIdx]) ldChems[curChemIdx].n=name;
@@ -3282,7 +3396,7 @@ function buildChemDetail(r) {
 function renderHist(){
   var el=document.getElementById('hist-list');
   if(!el)return;
-  var list=records.filter(function(r){return r.type==='mx'||r.type==='ld'||r.type==='st';});
+  var list=records.filter(function(r){return r.type==='mx'||r.type==='ld'||r.type==='st'||r.type==='rt';});
   if(!list.length){el.innerHTML='<div style="text-align:center;color:var(--muted);padding:35px 0;font-size:12px">No records yet</div>';return;}
   el.innerHTML=list.slice().sort(function(a,b){
     var da=a.createdAt||a.date||'';
@@ -3292,12 +3406,12 @@ function renderHist(){
     var expanded = expandedIds[r.id];
     var detail   = expanded ? buildChemDetail(r) : '';
     var arrow    = expanded ? '\u25B2' : '\u25BC';
-    var isLd     = r.type==='ld', isSt = r.type==='st';
+    var isLd     = r.type==='ld', isSt = r.type==='st', isRt = r.type==='rt';
     return '<div class="card" id="hc-'+r.id+'">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">'
-        + '<span style="font-size:12px;font-weight:700">'+(isSt?'\uD83D\uDCE5':(isLd?'\uD83D\uDE9A':'\u2697\uFE0F'))+' '+r.id+'</span>'
+        + '<span style="font-size:12px;font-weight:700">'+(isRt?'\u21A9\uFE0F':(isSt?'\uD83D\uDCE5':(isLd?'\uD83D\uDE9A':'\u2697\uFE0F')))+' '+r.id+'</span>'
         + '<div style="display:flex;gap:6px;align-items:center">'
-          + '<span class="badge" style="background:rgba(0,0,0,.08);color:'+(isSt?'var(--acc)':(isLd?'var(--blue)':'var(--teal)'))+'">'+(isSt?'ST':(isLd?'LD':'MX'))+'</span>'
+          + '<span class="badge" style="background:rgba(0,0,0,.08);color:'+((isSt||isRt)?'var(--acc)':(isLd?'var(--blue)':'var(--teal)'))+'">'+(isRt?'RT':(isSt?'ST':(isLd?'LD':'MX')))+'</span>'
           + '<button onclick="event.stopPropagation();editRecord(\''+r.id+'\')" style="font-size:10px;background:var(--blue);color:#fff;border:none;border-radius:6px;padding:3px 7px;cursor:pointer">\u270F\uFE0F</button>'
           + '<button class="delbtn" onclick="event.stopPropagation();deleteRecord(\''+r.id+'\')" style="font-size:10px">\uD83D\uDD10</button>'
         + '</div>'
@@ -3311,6 +3425,8 @@ function renderHist(){
         + (r.truck?' \u00b7 \uD83D\uDE9A '+r.truck:'')
         + (isSt&&r.receiver?' \u00b7 \uD83D\uDC64 '+r.receiver:'')
         + (isSt&&r.ref?' \u00b7 #'+r.ref:'')
+        + (isRt&&r.returnedBy?' \u00b7 \ud83d\udc64 '+r.returnedBy:'')
+        + (isRt&&r.reason?' \u00b7 '+r.reason:'')
         + (r.sprayer?' \u00b7 \uD83D\uDE81 '+r.sprayer:'')
         + (r.tanks?' \u00b7 '+r.tanks.length+'\u1790\u1784':'')
       + '</div>'
