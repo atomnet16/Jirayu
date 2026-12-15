@@ -625,6 +625,7 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
   <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
     <button type="button" class="stk-b" style="background:var(--blue)" onclick="stkLoad(true)">🔄 ดึงข้อมูลใหม่</button>
     <button type="button" class="stk-b" id="stk-png-btn" style="background:var(--acc)" onclick="stkReport()">📷 รายงาน PNG</button>
+    <button type="button" class="stk-b" id="stk-xls-btn" style="background:var(--acc)" onclick="stkExcel()">📊 Excel</button>
     <button type="button" class="stk-b" style="background:var(--teal)" onclick="stkGoReceive()">📥 รับเข้าคลัง</button>
   </div>
   <input type="text" id="stk-q" placeholder="ค้นหาชื่อสาร..." oninput="stkRender()" style="margin-bottom:6px">
@@ -1544,7 +1545,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.69.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.70.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -3000,6 +3001,26 @@ function stkReportHtml(){
     +(stkData.marks?' · MX-01 ที่ผสมเกินกว่าบนรถ '+stkData.marks+' ช่อง':'')+'</div>'
     +'<div style="margin-top:4px;font-size:10px;color:#777">คงคลัง = ตั้งต้นคลัง + รับเข้า − เบิกขึ้นรถ · บนรถ = ตั้งต้นรถ + เบิกขึ้นรถ − ใช้ผสม · ผลต่าง = นับจริง − ระบบ</div></div>';
   return h;
+}
+// รายงาน Excel (.xls แบบตาราง HTML — Excel เปิดได้ อาจเตือนนามสกุลตอนเปิดครั้งแรก) ข้อมูลชุดเดียวกับรายงาน PNG
+function stkExcel(){
+  if(!stkHasData()){ toast('ยังไม่มีสารที่เริ่มนับ — กรอกยอดตั้งต้นในแท็บ STOCK ก่อน'); return; }
+  var rows=stkData.rows.filter(stkStarted), num=function(v){ return v===null||v===undefined?'':Math.round(v*1000)/1000; };
+  var hd=['สาร','หน่วย','วันที่นับ','ตั้งต้นคลัง','รับเข้า','เบิกขึ้นรถ','คงคลัง','ตั้งต้นรถ','ใช้ผสม','บนรถ','ผลต่างคลัง','ผลต่างรถ'];
+  var st='border:1px solid #999;padding:3px 6px', neg='color:#d93025;font-weight:bold';
+  var h='<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Stock</x:Name></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head><body>'
+    +'<table style="border-collapse:collapse;font-family:Arial,Tahoma;font-size:11pt"><tr><td colspan="12" style="font-size:14pt;font-weight:bold">Mega Farm · รายงานสต๊อกสารเคมี ('+todayISO()+') · ข้อมูลคำนวณ '+stkEsc(stkData.at||'-')+'</td></tr><tr>'
+    +hd.map(function(x){ return '<th style="'+st+';background:#1a3d26;color:#fff">'+x+'</th>'; }).join('')+'</tr>';
+  rows.forEach(function(r){
+    var c=function(v,ng){ return '<td style="'+st+';text-align:right'+(ng?';'+neg:'')+'">'+num(v)+'</td>'; };
+    h+='<tr><td style="'+st+';font-weight:bold">'+stkEsc(chemLabel(r.n))+'</td><td style="'+st+'">'+stkEsc(r.u)+'</td><td style="'+st+'">'+stkEsc(r.cd)+'</td>'
+      +c(r.c0w===null?0:r.c0w)+c(r.recv)+c(r.ld)+c(r.wh,r.wh<-1e-9)+c(r.c0t===null?0:r.c0t)+c(r.mx)+c(r.tr,r.tr<-1e-9)
+      +c(r.dw,r.dw!==null&&Math.abs(r.dw)>1e-9)+c(r.dt,r.dt!==null&&Math.abs(r.dt)>1e-9)+'</tr>';
+  });
+  h+='<tr><td colspan="12" style="font-size:9pt;color:#555">คงคลัง = ตั้งต้นคลัง + รับเข้า − เบิกขึ้นรถ · บนรถ = ตั้งต้นรถ + เบิกขึ้นรถ − ใช้ผสม · ผลต่าง = นับจริง − ระบบ</td></tr></table></body></html>';
+  var blob=new Blob(['﻿'+h],{type:'application/vnd.ms-excel;charset=utf-8'});
+  p3DownloadBlob(blob,'Stock_'+todayISO()+'.xls');
+  toast('✅ สร้างไฟล์ Excel แล้ว');
 }
 function stkReport(){
   if(_stkPng) return;

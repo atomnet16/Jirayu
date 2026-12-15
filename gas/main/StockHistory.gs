@@ -103,3 +103,8 @@ function stockInstallTrigger() {
 //    wh = c0w + recv + rt − ld   ·   tr = c0t + ld − mx − rt   (คอลัมน์ F "รับเข้า" รวม rt แล้ว)
 //  - STK_SHEETS เพิ่ม 'RT-01' → แก้ RT-01 แล้วคำนวณใหม่
 // ตอนนี้ RT-01 ไม่มีฟอร์มในแอพ (3 แถวเดิม มิ.ย.–ก.ค. อยู่ก่อนเวลานับ จึงไม่มีผล)
+
+// ═══ รายงาน Stock เข้า LINE ทุกวันจันทร์ 05:00 (2026-12-15) ═══
+// ฟังก์ชันอยู่ท้าย Code.gs ของโปรเจกต์จริง: stockWeeklyText_, stockWeeklyChunks_, stockWeeklyPreview (ดูข้อความ ไม่ส่ง),
+// stockWeeklySend (ส่งเข้า LINE ผ่าน srLine_ กลุ่มเดียวกับแจ้งเตือน SR-01), stockInstallWeekly (ตั้ง trigger จันทร์ 05:00 Asia/Phnom_Penh)
+// รูปแบบ: ข้อความตัวอักษร (ติดลบ / ผลต่างจากการนับ / คงเหลือ / หมดสต๊อก) แบ่งข้อความละไม่เกิน 4,500 ตัวอักษร
