@@ -184,3 +184,23 @@ function stockLogRoundsTest() {
   Logger.log('ทดสอบ (ไม่เขียน): ' + a.length + ' แถว');
   return a.length;
 }
+
+// ═══ อัตราใช้ต่อ Ha ในแท็บ STOCK (2026-12-15) — BACKUP ของโค้ดท้าย Code.gs ═══
+// ใน stockForApp_ เพิ่ม: var rates = stkRates_(res.sh);  และส่ง rate: rates[o.n] || null ในแต่ละแถว
+// หาคอลัมน์จากหัวตาราง จึงย้ายตำแหน่งได้ · ตัวคำนวณ STOCK ไม่เขียนทับคอลัมน์นี้
+var STK_RATE_H = 'อัตราใช้/Ha';
+function stkRateCol_(sh) {
+  var h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  for (var i = 0; i < h.length; i++) if (String(h[i]).trim() === STK_RATE_H) return i + 1;
+  return 0;
+}
+function stkRates_(sh) {
+  var out = {};
+  try {
+    var c = stkRateCol_(sh), n = sh.getLastRow() - 1; if (!c || n < 1) return out;
+    var a = sh.getRange(2, 1, n, 1).getValues(), b = sh.getRange(2, c, n, 1).getValues();
+    a.forEach(function (r, i) { var q = stkNum_(b[i][0]), k = String(r[0]).trim(); if (k && q > 0) out[k] = q; });
+  } catch (e) { Logger.log('stkRates_: ' + e); }
+  return out;
+}
+// stockAddRateCol(): สร้างช่องกรอกที่คอลัมน์ว่างถัดไป (หัวสีน้ำตาล + โน้ต + รับเฉพาะตัวเลข > 0) · รันซ้ำไม่สร้างเพิ่ม
