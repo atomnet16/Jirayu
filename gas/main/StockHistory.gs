@@ -204,3 +204,24 @@ function stkRates_(sh) {
   return out;
 }
 // stockAddRateCol(): สร้างช่องกรอกที่คอลัมน์ว่างถัดไป (หัวสีน้ำตาล + โน้ต + รับเฉพาะตัวเลข > 0) · รันซ้ำไม่สร้างเพิ่ม
+
+// ═══ หัวข้อ "สารใกล้หมด" ในรายงาน LINE วันจันทร์ (2026-12-15) — BACKUP ═══
+// ใน stockWeeklyText_ ก่อนหัวข้อ "📋 คงเหลือ" เพิ่ม: L = L.concat(stkLowLines_(rows, f));
+// พอใช้ (Ha) = (คงคลัง + บนรถ) ÷ ช่อง "อัตราใช้/Ha" ในแท็บ STOCK · ต่ำกว่า 50 = แดง, ต่ำกว่า 100 = เหลือง
+function stkLowLines_(rows, f) {
+  var rates = stkRates_(SS.getSheetByName(STK_SHEET)), low = [], na = [];
+  rows.forEach(function (o) {
+    var q = (o.wh || 0) + (o.tr || 0); if (q <= 1e-9) return;   // หมดแล้ว อยู่ในหัวข้อ "หมดสต๊อก"
+    if (!rates[o.n]) { na.push(o.n); return; }
+    var ha = q / rates[o.n]; if (ha < 100) low.push({ o: o, q: q, ha: ha });
+  });
+  low.sort(function (a, b) { return a.ha - b.ha; });
+  var L = [];
+  if (low.length) {
+    L.push('🔔 ใกล้หมด ' + low.length + ' ชนิด (🔴 ต่ำกว่า 50 Ha · 🟡 ต่ำกว่า 100 Ha)');
+    low.forEach(function (x) { L.push((x.ha < 50 ? '🔴 ' : '🟡 ') + x.o.n + ': เหลือ ' + f(x.q) + ' ' + x.o.u + ' พอใช้ ' + (Math.floor(x.ha * 10 + 1e-6) / 10) + ' Ha'); });
+  } else L.push('✅ ไม่มีสารใกล้หมด (ต่ำกว่า 100 Ha)');
+  if (na.length) L.push('ℹ️ ยังไม่มีอัตรา/Ha: ' + na.join(', '));
+  L.push('');
+  return L;
+}
