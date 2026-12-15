@@ -629,6 +629,7 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
   </div>
   <input type="text" id="stk-q" placeholder="ค้นหาชื่อสาร..." oninput="stkRender()" style="margin-bottom:6px">
   <label style="font-size:12px;display:flex;align-items:center;gap:6px;margin-bottom:8px"><input type="checkbox" id="stk-all" onchange="stkRender()" style="width:auto"> แสดงสารที่ยังไม่เริ่มนับด้วย</label>
+  <label style="font-size:12px;display:flex;align-items:center;gap:6px;margin-bottom:8px;color:var(--danger);font-weight:700"><input type="checkbox" id="stk-neg" onchange="stkRender()" style="width:auto"> แสดงเฉพาะที่ติดลบ</label>
   <div id="stk-list"></div>
 </div>
 
@@ -1508,7 +1509,8 @@ var CHEMS = [
   {n:'Reflect',u:'L',t:'Fungicide',s:0},
   {n:'Eysan',u:'L',t:'Fungicide',s:0},
   {n:'Vayego',u:'L',t:'Insecticide',s:0},
-  {n:'Antracol',u:'Kg',t:'Fungicide',s:0}
+  {n:'Antracol',u:'Kg',t:'Fungicide',s:0},
+  {n:'MnSO4',u:'Kg',t:'Fertilizer',s:0}
 ];
 
 
@@ -1542,7 +1544,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.67.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.68.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -2866,7 +2868,7 @@ function stkLoad(force, cb){
       stkData={at:res.at, rows:res.rows, marks:res.shortMarks||0, fetched:Date.now()}; _stkAt=Date.now();
       try{ localStorage.setItem(STK_KEY, JSON.stringify(stkData)); }catch(e){}
     } else if(force) toast('⚠️ ดึงสต๊อกไม่สำเร็จ — แสดงข้อมูลล่าสุดในเครื่อง');
-    stkRender(); renderTruckStock();
+    stkRender(); renderTruckStock(); stkNegAlert();
     try{ if(document.getElementById('fw-ld').classList.contains('on')) renderLDChems(); }catch(e){}
     try{ if(document.getElementById('fw-st').classList.contains('on')) stRender(); }catch(e){}
     try{ if(document.getElementById('fw-mx').classList.contains('on')) calcTotal(); }catch(e){}
@@ -2881,6 +2883,34 @@ function stkBadge(){
   var neg=stkData.rows.filter(function(r){ return stkStarted(r)&&(r.wh<-1e-9||r.tr<-1e-9); }).length;
   b.textContent=neg?'STOCK · ติดลบ '+neg:'STOCK';
 }
+/** สารที่ติดลบ: [{n,u,wh,tr}] — wh/tr เป็นค่าติดลบเฉพาะฝั่งที่ติดลบ นอกนั้น null */
+function stkNegs(){
+  if(!stkData) return [];
+  var out=[];
+  stkData.rows.filter(stkStarted).forEach(function(r){
+    var w=r.wh<-1e-9?r.wh:null, t=r.tr<-1e-9?r.tr:null;
+    if(w!==null||t!==null) out.push({n:r.n,u:r.u,wh:w,tr:t});
+  });
+  return out;
+}
+/** กล่องเตือนติดลบ แยกคลัง / บนรถ พร้อมยอดที่ต้องปรับให้เป็น 0 */
+function stkNegHtml(full){
+  var ng=stkNegs(); if(!ng.length) return '';
+  var W=ng.filter(function(x){ return x.wh!==null; }), T=ng.filter(function(x){ return x.tr!==null; });
+  var line=function(x,v,lab){ return '<div style="display:flex;justify-content:space-between;font-size:12px;padding:2px 0"><span>'+stkEsc(chemLabel(x.n))+'</span><span class="stk-neg">'+stkFmt(v)+' '+stkEsc(x.u)+(full?' <span style="font-weight:400;color:var(--muted)">(ขาด '+lab+' '+stkFmt(-v)+')</span>':'')+'</span></div>'; };
+  var h='<div style="background:rgba(217,48,37,.08);border:1px solid rgba(217,48,37,.35);border-radius:10px;padding:9px 11px;margin-bottom:10px">'
+    +'<div style="font-size:13px;font-weight:800;color:var(--danger);margin-bottom:4px">⚠️ สต๊อกติดลบ '+ng.length+' ชนิด — ต้อง balance ใหม่</div>';
+  if(W.length) h+='<div style="font-size:11px;font-weight:700;margin:4px 0 1px">🏭 คลังติดลบ ('+W.length+')</div>'+W.map(function(x){ return line(x,x.wh,'รับเข้า'); }).join('');
+  if(T.length) h+='<div style="font-size:11px;font-weight:700;margin:6px 0 1px">🚚 บนรถติดลบ ('+T.length+')</div>'+T.map(function(x){ return line(x,x.tr,'โหลดขึ้นรถ'); }).join('');
+  if(full) h+='<div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5">วิธี balance: ① ตรวจว่าลืมคีย์ <b>ST-01</b> (คลังติดลบ) หรือ <b>LD-01</b> (บนรถติดลบ) หรือคีย์ MX-01 เกินจริง ② ถ้าไม่พบ ให้นับของจริง แล้วกรอก <b>นับตั้งต้น-คลัง / บนรถ / วันที่นับ</b> ใหม่ในแท็บ STOCK แล้วกด 🔄</div>';
+  return h+'</div>';
+}
+var _stkNegToast=false;
+function stkNegAlert(){
+  var ng=stkNegs(); if(!ng.length||_stkNegToast) return;
+  _stkNegToast=true;
+  toast('⚠️ สต๊อกติดลบ '+ng.length+' ชนิด — เปิดหน้า STOCK เพื่อ balance');
+}
 function stkHomeHtml(){
   var rows=stkData.rows.filter(stkStarted);
   var neg=rows.filter(function(r){ return r.wh<-1e-9||r.tr<-1e-9; });
@@ -2888,7 +2918,7 @@ function stkHomeHtml(){
   var onTruck=rows.filter(function(r){ return Math.abs(r.tr)>1e-9; }).sort(function(a,b){ return b.tr-a.tr; });
   var h='<div class="sec">📦 ស្តុក (สต๊อกสารเคมี)</div><div class="card" style="margin-bottom:13px;padding:11px 13px;cursor:pointer" onclick="stkOpen()">'
     +'<div style="font-size:10px;color:var(--muted);margin-bottom:7px">ข้อมูล '+stkEsc(stkData.at||'')+' · '+rows.length+' สารที่นับแล้ว · กดเพื่อดูทั้งหมด</div>';
-  if(neg.length) h+='<div style="font-size:12px;color:var(--danger);font-weight:700;margin-bottom:4px">⚠️ ติดลบ '+neg.length+' ชนิด: '+neg.slice(0,4).map(function(r){ return stkEsc(chemLabel(r.n)); }).join(', ')+(neg.length>4?' …':'')+'</div>';
+  if(neg.length) h+=stkNegHtml(false);
   if(dif.length) h+='<div style="font-size:12px;color:var(--warn);margin-bottom:4px">มีผลต่างจากการนับ '+dif.length+' ชนิด</div>';
   h+='<div style="font-size:11px;color:var(--muted);margin:4px 0 2px">🚚 บนรถตอนนี้</div>';
   if(!onTruck.length) h+='<div style="font-size:12px;color:var(--muted)">— ไม่มีสารบนรถ —</div>';
@@ -2906,13 +2936,13 @@ function stkRender(){
   if(info) info.innerHTML='ข้อมูลจาก Google Sheet แท็บ <b>STOCK</b> · คำนวณเมื่อ '+stkEsc(stkData.at||'-')+(navigator.onLine?'':' · 📵 ออฟไลน์ (ข้อมูลล่าสุดในเครื่อง)')
     +'<br>นับแล้ว '+started+' / '+stkData.rows.length+' สาร'+(stkData.marks?' · <span class="stk-neg">MX ที่ผสมเกินบนรถ '+stkData.marks+' ช่อง</span>':'');
   var q=String((document.getElementById('stk-q')||{}).value||'').toLowerCase().trim();
-  var all=(document.getElementById('stk-all')||{}).checked;
-  var rows=stkData.rows.filter(function(r){ return (all||stkStarted(r)) && (!q || String(r.n).toLowerCase().indexOf(q)>=0 || chemLabel(r.n).toLowerCase().indexOf(q)>=0); });
+  var all=(document.getElementById('stk-all')||{}).checked, onlyNeg=(document.getElementById('stk-neg')||{}).checked;
+  var rows=stkData.rows.filter(function(r){ return (all||stkStarted(r)) && (!onlyNeg||(stkStarted(r)&&(r.wh<-1e-9||r.tr<-1e-9))) && (!q || String(r.n).toLowerCase().indexOf(q)>=0 || chemLabel(r.n).toLowerCase().indexOf(q)>=0); });
   if(!started && !all){
     list.innerHTML='<div class="card" style="font-size:12px;line-height:1.6">ยังไม่ได้เริ่มนับสต๊อก<br>เปิด Google Sheet แท็บ <b>STOCK</b> แล้วกรอก <b>นับตั้งต้น-คลัง</b>, <b>นับตั้งต้น-บนรถ</b> และ <b>วันที่นับ</b> ของสารแต่ละตัว จากนั้นกด 🔄 ดึงข้อมูลใหม่</div>';
     return;
   }
-  var h='<table class="stk-t"><tr><th>สาร</th><th>คงคลัง</th><th>บนรถ</th><th>ผลต่าง<br>คลัง / รถ</th></tr>';
+  var h=stkNegHtml(true)+'<table class="stk-t"><tr><th>สาร</th><th>คงคลัง</th><th>บนรถ</th><th>ผลต่าง<br>คลัง / รถ</th></tr>';
   rows.forEach(function(r){
     var on=stkStarted(r), neg=function(v){ return v!==null&&v!==undefined&&v<-1e-9; }, nz=function(v){ return v!==null&&v!==undefined&&Math.abs(v)>1e-9; };
     h+='<tr><td><b>'+stkEsc(chemLabel(r.n))+'</b><div style="font-size:10px;color:var(--muted)">'+(on?'นับ '+stkEsc(r.cd)+' · รับ '+stkFmt(r.recv)+' · เบิก '+stkFmt(r.ld)+' · ผสม '+stkFmt(r.mx):'ยังไม่เริ่มนับ')+'</div></td>'
