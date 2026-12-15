@@ -1544,7 +1544,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.68.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.69.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -2905,6 +2905,24 @@ function stkNegHtml(full){
   if(full) h+='<div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5">วิธี balance: ① ตรวจว่าลืมคีย์ <b>ST-01</b> (คลังติดลบ) หรือ <b>LD-01</b> (บนรถติดลบ) หรือคีย์ MX-01 เกินจริง ② ถ้าไม่พบ ให้นับของจริง แล้วกรอก <b>นับตั้งต้น-คลัง / บนรถ / วันที่นับ</b> ใหม่ในแท็บ STOCK แล้วกด 🔄</div>';
   return h+'</div>';
 }
+// เตือนหลังบันทึก MX: (1) ลงเวลาก่อนวันที่นับสต๊อกของสารที่ใช้ (2) ลงย้อนหลังเกิน 12 ชม. — ระบบสต๊อกใช้ วันที่+เวลา ของใบ ไม่ใช่เวลาที่คีย์
+function mxBackdateWarn(rec,isEdit){
+  var ms=function(d,t){ var x=new Date(d+'T'+(t||'12:00')+':00').getTime(); return isNaN(x)?null:x; };
+  var rt=ms(rec.date,rec.time); if(rt===null) return '';
+  if(stkData&&stkData.rows){
+    var early=[];
+    Object.keys(rec.allChems||{}).forEach(function(n){
+      var r=stkData.rows.filter(function(x){ return x.n===n; })[0];
+      if(!r||!r.cd) return;
+      var s=String(r.cd).trim(); if(s.length<=10) s+=' 00:00';
+      var ct=new Date(s.replace(' ','T')+':00').getTime();
+      if(!isNaN(ct)&&rt<ct) early.push(chemLabel(n));
+    });
+    if(early.length) return 'ℹ️ ใบนี้ลงเวลาก่อนวันที่นับสต๊อก ('+early.slice(0,3).join(', ')+(early.length>3?'…':'')+') — ไม่ถูกหักจากยอดปัจจุบัน ตรวจวันที่/เวลาให้ถูก';
+  }
+  if(!isEdit&&Date.now()-rt>12*3600*1000) return 'ℹ️ บันทึกย้อนหลังเกิน 12 ชม. — ตรวจวันที่/เวลาให้ตรงกับที่พ่นจริง เพราะมีผลกับสต๊อก';
+  return '';
+}
 var _stkNegToast=false;
 function stkNegAlert(){
   var ng=stkNegs(); if(!ng.length||_stkNegToast) return;
@@ -3094,6 +3112,7 @@ function submitMX(){
     season:currentSeason,note:document.getElementById('mx-note').value,createdAt:new Date().toISOString()};
   handleSave(rec,'MX-01',{id:rec.id,date:rec.date,time:rec.time,mixer:rec.mixer,plot:rec.plot,sprayer:rec.sprayer,waterPerTank:rec.waterPerTank,totalWater:rec.totalWater,allChems:rec.allChems,cropType:rec.cropType,season:rec.season,note:rec.note,createdAt:rec.createdAt});
   toast('✅ MX-01 '+(isEdit?'Updated!':'បានរក្សាទុក!')+' ('+rec.id+')');
+  try{ var _bw=mxBackdateWarn(rec,isEdit); if(_bw) setTimeout(function(){ toast(_bw); },2200); }catch(e){}
   if(_srl){ try{ srMxCommit(_srl,rec); }catch(e){ console.warn('SR link failed',e); } }
 }
 

@@ -95,3 +95,11 @@ function stockInstallTrigger() {
   return msg;
 }
 // หมายเหตุ: ในโปรเจกต์จริงมี function onOpen() สร้างเมนู 'Stock' ท้าย Code.gs ด้วย (ใช้ไม่ได้ผลเพราะโปรเจกต์ไม่ผูกกับชีต)
+
+// ═══ v69 (2026-12-15): นับใบคืนสาร RT-01 ในสต๊อก ═══
+// แก้ใน Code.gs ของโปรเจกต์จริง (stkReadST_, stkCompute_, STK_SHEETS):
+//  - stkReadST_(chemSet, tz, shName) อ่านชีตอื่นได้ (ค่าเริ่มต้น 'ST-01')
+//  - RT = stkReadST_(chemSet, tz, 'RT-01') · ใบคืน (นับตั้งแต่เวลานับ) = บนรถ − , คลัง +
+//    wh = c0w + recv + rt − ld   ·   tr = c0t + ld − mx − rt   (คอลัมน์ F "รับเข้า" รวม rt แล้ว)
+//  - STK_SHEETS เพิ่ม 'RT-01' → แก้ RT-01 แล้วคำนวณใหม่
+// ตอนนี้ RT-01 ไม่มีฟอร์มในแอพ (3 แถวเดิม มิ.ย.–ก.ค. อยู่ก่อนเวลานับ จึงไม่มีผล)
