@@ -108,3 +108,79 @@ function stockInstallTrigger() {
 // ฟังก์ชันอยู่ท้าย Code.gs ของโปรเจกต์จริง: stockWeeklyText_, stockWeeklyChunks_, stockWeeklyPreview (ดูข้อความ ไม่ส่ง),
 // stockWeeklySend (ส่งเข้า LINE ผ่าน srLine_ กลุ่มเดียวกับแจ้งเตือน SR-01), stockInstallWeekly (ตั้ง trigger จันทร์ 05:00 Asia/Phnom_Penh)
 // รูปแบบ: ข้อความตัวอักษร (ติดลบ / ผลต่างจากการนับ / คงเหลือ / หมดสต๊อก) แบ่งข้อความละไม่เกิน 4,500 ตัวอักษร
+
+// ═══ บันทึกประวัติอัตโนมัติเมื่อมีการนับ Stock รอบใหม่ (เพิ่ม 2026-12-15) ═══
+// BACKUP ของโค้ดที่อยู่ใน Apps Script "Chemical stock on real time" (Code.gs)
+// ต้องแก้ stockOnEdit: แทนเงื่อนไขเดิม
+//   if (n === STK_SHEET) { if ([3,4,5,11,13].indexOf(e.range.getColumn()) < 0) return; }
+// ด้วย
+//   if (n === STK_SHEET) {
+//     var c1 = e.range.getColumn(), c2 = e.range.getLastColumn();
+//     if (![3, 4, 5, 11, 13].some(function (c) { return c >= c1 && c <= c2; })) return;
+//     if (c1 <= 5 && c2 >= 5) { try { stockLogNewRounds_(); } catch (er) { Logger.log('log round: ' + er); } }
+//   }
+// เรียกเมื่อแก้ "วันที่นับ" (คอลัมน์ E) — กรอก C,D ก่อน แล้ว E เป็นลำดับสุดท้าย
+function stockLogNewRounds_(dry, ov) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) return [];
+  try {
+    var tz = stkTz_(), st = SS.getSheetByName(STK_SHEET);
+    if (!st || st.getLastRow() < 2) return [];
+    var v = st.getRange(2, 1, st.getLastRow() - 1, 15).getValues();
+    var chemSet = {}; v.forEach(function (r) { var n = String(r[0]).trim(); if (n) chemSet[n] = 1; });
+    var hs = histSheet_(), reg = histReg_();
+    var hv = hs.getLastRow() > 1 ? hs.getRange(2, 1, hs.getLastRow() - 1, HIST_H.length).getValues() : [];
+    var last = {}, have = {};
+    var nz = function (x) { var q = stkNum_(x); return q === null ? '' : String(q); };
+    hv.forEach(function (r) {
+      var n = String(r[2]).trim(); if (!n || r[18] === 'ยอดเดิมระบบเก่า') return;
+      have[[String(r[1]), n, nz(r[4]), nz(r[5])].join('|')] = 1;
+      var d = stkDT_(r[1], tz), ms = stkMs_(d.d, d.t, tz);
+      if (ms && (!last[n] || ms >= last[n].ms)) last[n] = { ms: ms, c: stkNum_(r[4]) || 0, t: stkNum_(r[5]) || 0, lab: String(r[1]) };
+    });
+    var LD = stkReadColSheet_('LD-01', chemSet, tz), MX = stkReadColSheet_('MX-01', chemSet, tz),
+        ST = stkReadST_(chemSet, tz), RT = stkReadST_(chemSet, tz, 'RT-01');
+    var now = histNow_(), add = [], R = function (x) { return Math.round(x * 1000) / 1000; };
+    v.forEach(function (r) {
+      var n = String(r[0]).trim(); if (!n) return;
+      var raw = { d: r[4], c: r[2], t: r[3] };
+      if (ov && ov.n === n) raw = { d: ov.d, c: ov.c, t: ov.t };
+      if (raw.d === '' || raw.d === null || raw.d === undefined) return;
+      var dt = stkDT_(raw.d, tz), ms = stkMs_(dt.d, dt.t, tz); if (!ms) return;
+      var lab = dt.d + (dt.t ? ' ' + dt.t : '');
+      var c = stkNum_(raw.c), t = stkNum_(raw.t);
+      var key = [lab, n, c === null ? '' : String(c), t === null ? '' : String(t)].join('|');
+      if (have[key]) return;
+      var g = reg[n] || ['', '', ''], prev = last[n];
+      var rec = 0, rt = 0, ld = 0, mx = 0, expW = '', expT = '', vw = '', vt = '', status = 'นับรอบใหม่', note = '';
+      if (prev && ms > prev.ms) {
+        var inR = function (x) { return x.ms >= prev.ms && x.ms < ms && x.q[n]; };
+        ST.forEach(function (x) { if (inR(x)) rec += x.q[n]; });
+        RT.forEach(function (x) { if (inR(x)) rt += x.q[n]; });
+        LD.rows.forEach(function (x) { if (inR(x)) ld += x.q[n]; });
+        MX.rows.forEach(function (x) { if (inR(x)) mx += x.q[n]; });
+        expW = R(prev.c + rec + rt - ld); expT = R(prev.t + ld - mx - rt);
+        if (c !== null) vw = R(c - expW);
+        if (t !== null) vt = R(t - expT);
+        note = 'เทียบจากรอบก่อน ' + prev.lab;
+      } else if (prev) { status = 'แก้ไขยอดนับ'; note = 'วันที่นับไม่ใหม่กว่ารอบก่อน (' + prev.lab + ')'; }
+      else note = 'รอบแรกของสารนี้ในประวัติ';
+      add.push([now, lab, n, String(r[1] || ''), c === null ? '' : c, t === null ? '' : t, R(rec + rt), R(ld), expW, R(mx), expT,
+        c === null ? '' : c, vw, t === null ? '' : t, vt, g[0], g[1], g[2], status, note]);
+      have[key] = 1;
+    });
+    if (add.length && !dry) hs.getRange(hs.getLastRow() + 1, 1, add.length, HIST_H.length).setValues(add);
+    return add;
+  } finally { lock.releaseLock(); }
+}
+function stockLogRoundsNow() {
+  var a = stockLogNewRounds_(false);
+  var msg = 'บันทึกรอบนับใหม่ ' + a.length + ' แถวลง ' + HIST_SHEET;
+  Logger.log(msg); return msg;
+}
+function stockLogRoundsTest() {
+  var a = stockLogNewRounds_(true, { n: 'Glyphosate', c: 15000, t: 48, d: '2026-12-16 08:00' });
+  a.forEach(function (r) { Logger.log(JSON.stringify(r)); });
+  Logger.log('ทดสอบ (ไม่เขียน): ' + a.length + ' แถว');
+  return a.length;
+}
