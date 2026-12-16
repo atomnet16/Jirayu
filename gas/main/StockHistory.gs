@@ -225,3 +225,29 @@ function stkLowLines_(rows, f) {
   L.push('');
   return L;
 }
+
+// ═══ ตรวจ "ผสมไม่พอจากยอดบนรถ" ใหม่ทุก 1 ชั่วโมง (2026-12-16, GAS v71) — BACKUP ═══
+// ใน stkCompute_ แทนบล็อก ev.sort(...) ถึงจบ ev.forEach(...) ด้วย:
+//   stkShort_(ev, o.c0t || 0).forEach(function (s) {
+//     if (MX.cols[n] !== undefined) marks[s.row + ':' + MX.cols[n]] = 'บนรถมี ' + Math.round(s.bal * 1000) / 1000 + ' ' + o.u + ' ไม่พอผสม ' + s.q;
+//   });
+// ใบ LD มักคีย์หลังผสมหน้าแปลงแล้ว จึงนับ LD ทุกใบในรอบนับก่อน แล้วค่อยหัก MX/RT ตามเวลา
+// แดงเฉพาะเมื่อ LD ทั้งหมดที่คีย์แล้วยังไม่พอ (แดงที่ MX ใบท้าย ๆ) · k: 0 = LD, 1 = MX, 2 = RT
+function stkShort_(ev, bal) {
+  var out = [];
+  ev.forEach(function (e) { if (e.k === 0) bal += e.q; });
+  ev.filter(function (e) { return e.k !== 0; }).sort(function (a, b) { return a.ms - b.ms || a.k - b.k; }).forEach(function (e) {
+    if (e.k === 1 && e.q > bal + 1e-6) out.push({ row: e.row, bal: bal, q: e.q });
+    bal -= e.q;
+  });
+  return out;
+}
+function stockHourly() {
+  var res = stockRecalc_(false);
+  Logger.log(res ? 'ตรวจใหม่แล้ว · MX ที่ผสมเกินบนรถ ' + Object.keys(res.marks).length + ' ช่อง' : 'ระบบกำลังบันทึกอยู่ ข้ามรอบนี้');
+}
+function stockInstallHourly() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'stockHourly') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('stockHourly').timeBased().everyHours(1).create();
+  Logger.log('ตั้งให้ตรวจใหม่ทุก 1 ชั่วโมงแล้ว');
+}
