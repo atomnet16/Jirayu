@@ -1583,7 +1583,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.72.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.73.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -3139,56 +3139,59 @@ function stkRender(){
 }
 // ---------- รายงาน PNG ----------
 var _stkPng=false;
-function stkReportHtml(){
-  var rows=stkData.rows.filter(stkStarted);
-  var neg=rows.filter(function(r){ return r.wh<-1e-9||r.tr<-1e-9; }).length;
-  var dif=rows.filter(function(r){ return (r.dw!==null&&Math.abs(r.dw)>1e-9)||(r.dt!==null&&Math.abs(r.dt)>1e-9); }).length;
-  var now=new Date(), ts=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes());
-  var cell='padding:4px 5px;border:1px solid #c9d6ce;text-align:right;font-size:11px', th=cell+';background:#1a3d26;color:#fff;font-weight:700;text-align:center';
-  var red=function(v){ return v!==null&&v!==undefined&&v<-1e-9?';color:#d93025;font-weight:800':''; }, redNz=function(v){ return v!==null&&v!==undefined&&Math.abs(v)>1e-9?';color:#d93025;font-weight:800':''; };
-  var h='<div style="width:820px;padding:24px;background:#fff;color:#111;font-family:Sarabun,Arial,sans-serif">'
-    +'<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #1a3d26;padding-bottom:8px;margin-bottom:10px">'
-    +'<div><div style="font-size:20px;font-weight:800;color:#1a3d26">Mega Farm · รายงานสต๊อกสารเคมี</div><div style="font-size:12px;color:#555">คงคลัง และ สารบนรถ (รวมทุกคัน)</div></div>'
-    +'<div style="text-align:right;font-size:11px;color:#555">ออกรายงาน '+ts+'<br>ข้อมูลคำนวณ '+stkEsc(stkData.at||'-')+'</div></div>'
-    +'<table style="width:100%;border-collapse:collapse"><tr>'
-    +['สาร','หน่วย','วันที่นับ','ตั้งต้นคลัง','รับเข้า','เบิกขึ้นรถ','คงคลัง','ตั้งต้นรถ','ใช้ผสม','บนรถ','พอใช้ (Ha)','ผลต่างคลัง','ผลต่างรถ'].map(function(x){ return '<th style="'+th+'">'+x+'</th>'; }).join('')+'</tr>';
-  rows.forEach(function(r,i){
-    var bg=i%2?'#f4f8f5':'#fff', hx=stkHa(r), hc=hx.lv==='yel'?';background:#ffd84d;color:#4a3500;font-weight:800':(hx.lv==='red'||hx.lv==='out'?';background:#d93025;color:#fff;font-weight:800':'');
-    h+='<tr style="background:'+bg+'"><td style="'+cell+';text-align:left;font-weight:700">'+stkEsc(chemLabel(r.n))+'</td><td style="'+cell+';text-align:center">'+stkEsc(r.u)+'</td><td style="'+cell+';text-align:center">'+stkEsc(r.cd)+'</td>'
-      +'<td style="'+cell+'">'+stkFmt(r.c0w===null?0:r.c0w)+'</td><td style="'+cell+'">'+stkFmt(r.recv)+'</td><td style="'+cell+'">'+stkFmt(r.ld)+'</td>'
-      +'<td style="'+cell+red(r.wh)+';font-weight:800">'+stkFmt(r.wh)+'</td>'
-      +'<td style="'+cell+'">'+stkFmt(r.c0t===null?0:r.c0t)+'</td><td style="'+cell+'">'+stkFmt(r.mx)+'</td>'
-      +'<td style="'+cell+red(r.tr)+';font-weight:800">'+stkFmt(r.tr)+'</td>'
-      +'<td style="'+cell+hc+'">'+(hx.lv==='out'?'หมด':stkHaNum(hx.ha))+'</td>'
-      +'<td style="'+cell+redNz(r.dw)+'">'+(r.dw===null?'—':stkFmt(r.dw))+'</td><td style="'+cell+redNz(r.dt)+'">'+(r.dt===null?'—':stkFmt(r.dt))+'</td></tr>';
+/** ข้อมูลรายงานสรุป (PNG + Excel): ยอดรวมต่อสาร = คงคลัง + บนรถ ไม่แจกแจง · ใกล้หมดขึ้นก่อน แล้วตามลำดับในชีต · หมดแล้วแยกไว้ท้าย */
+var STK_TYPE={'Aquacon':'Adjuvant','Surfactant':'Adjuvant','Vetget oil':'Adjuvant','Levos':'Fertilizer'};   // ตามทะเบียนสารใน STOCK_INIT (ต่างจาก CHEMS)
+function stkSummary(){
+  var ord={neg:0,red:1,yel:2}, rows=stkData.rows.filter(stkStarted).map(function(r,i){
+    var x=stkHa(r), neg=r.wh<-1e-9||r.tr<-1e-9, c=CHEMS.find(function(k){ return k.n===r.n; });
+    return {n:chemLabel(r.n),u:r.u,t:STK_TYPE[r.n]||(c?c.t:''),q:(parseFloat(r.wh)||0)+(parseFloat(r.tr)||0),ha:x.ha,lv:neg?'neg':x.lv,i:i};
   });
-  h+='</table><div style="margin-top:10px;font-size:12px;color:#333">สรุป: นับแล้ว '+rows.length+' สาร'
-    +(neg?' · <b style="color:#d93025">ติดลบ '+neg+' ชนิด</b>':' · ไม่มีรายการติดลบ')
-    +(dif?' · <b style="color:#d93025">มีผลต่างจากการนับ '+dif+' ชนิด</b>':'')
-    +(stkData.marks?' · MX-01 ที่ผสมเกินกว่าบนรถ '+stkData.marks+' ช่อง':'')+'</div>'
-    +'<div style="margin-top:4px;font-size:10px;color:#777">คงคลัง = ตั้งต้นคลัง + รับเข้า − เบิกขึ้นรถ · บนรถ = ตั้งต้นรถ + เบิกขึ้นรถ − ใช้ผสม · ผลต่าง = นับจริง − ระบบ<br>พอใช้ (Ha) = (คงคลัง + บนรถ) ÷ อัตราใช้ต่อ Ha · เหลือง ต่ำกว่า '+STK_HA_YEL+' Ha · แดง ต่ำกว่า '+STK_HA_RED+' Ha · — = ยังไม่มีอัตรา/Ha</div></div>';
-  return h;
+  var out=rows.filter(function(r){ return r.lv==='out'; }), have=rows.filter(function(r){ return r.lv!=='out'; });
+  have.sort(function(a,b){ var x=a.lv in ord?ord[a.lv]:3, y=b.lv in ord?ord[b.lv]:3; return x-y||(x===1||x===2?a.ha-b.ha:0)||a.i-b.i; });
+  var cnt=function(l){ return have.filter(function(r){ return r.lv===l; }).length; };
+  return {have:have,out:out,neg:cnt('neg'),red:cnt('red'),yel:cnt('yel'),n:rows.length};
+}
+var STK_ST_LBL={neg:'ติดลบ ต้องตรวจ',red:'ใกล้หมดมาก',yel:'ใกล้หมด',ok:'ปกติ',na:'ไม่มีอัตรา/Ha',out:'หมด'};
+var STK_ST_CSS={neg:'background:#d93025;color:#fff;font-weight:800',red:'background:#d93025;color:#fff;font-weight:800',yel:'background:#ffd84d;color:#4a3500;font-weight:800',ok:'color:#1a6b36',na:'color:#777',out:'background:#d93025;color:#fff;font-weight:800'};
+function stkReportHtml(){
+  var S=stkSummary();
+  var now=new Date(), ts=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes());
+  var cell='padding:5px 8px;border:1px solid #c9d6ce;font-size:13px', th=cell+';background:#1a3d26;color:#fff;font-weight:700;text-align:center';
+  var box=function(v,l,bg,fg){ return '<div style="flex:1;background:'+bg+';color:'+fg+';border-radius:8px;padding:8px 6px;text-align:center"><div style="font-size:22px;font-weight:800;line-height:1.2">'+v+'</div><div style="font-size:12px">'+l+'</div></div>'; };
+  var num=function(v){ return (Math.round(v*100)/100).toLocaleString('en-US',{maximumFractionDigits:2}); };
+  var h='<div style="width:720px;padding:24px;background:#fff;color:#111;font-family:Sarabun,Arial,sans-serif">'
+    +'<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #1a3d26;padding-bottom:8px;margin-bottom:12px">'
+    +'<div><div style="font-size:20px;font-weight:800;color:#1a3d26">Mega Farm · รายงานสรุปสต๊อกสารเคมี</div><div style="font-size:12px;color:#555">ยอดคงเหลือรวมทั้งหมดต่อสาร</div></div>'
+    +'<div style="text-align:right;font-size:11px;color:#555">ออกรายงาน '+ts+'<br>ข้อมูลคำนวณ '+stkEsc(stkData.at||'-')+'</div></div>'
+    +'<div style="display:flex;gap:8px;margin-bottom:12px">'
+    +box(S.have.length,'มีสต๊อก','#e6f0ea','#1a3d26')+box(S.yel,'ใกล้หมด (ต่ำกว่า '+STK_HA_YEL+' Ha)','#ffd84d','#4a3500')
+    +box(S.red,'ใกล้หมดมาก (ต่ำกว่า '+STK_HA_RED+' Ha)','#d93025','#fff')+box(S.out.length,'หมดแล้ว','#e9e9e9','#333')+(S.neg?box(S.neg,'ติดลบ ต้องตรวจ','#7a1410','#fff'):'')+'</div>'
+    +'<table style="width:100%;border-collapse:collapse"><tr>'
+    +['#','สาร','ประเภท','คงเหลือ','หน่วย','พอใช้ (Ha)','สถานะ'].map(function(x){ return '<th style="'+th+'">'+x+'</th>'; }).join('')+'</tr>';
+  S.have.forEach(function(r,i){
+    h+='<tr style="background:'+(i%2?'#f4f8f5':'#fff')+'"><td style="'+cell+';text-align:center;color:#777">'+(i+1)+'</td><td style="'+cell+';font-weight:700">'+stkEsc(r.n)+'</td><td style="'+cell+'">'+stkEsc(r.t)+'</td>'
+      +'<td style="'+cell+';text-align:right;font-weight:800'+(r.q<-1e-9?';color:#d93025':'')+'">'+num(r.q)+'</td><td style="'+cell+';text-align:center">'+stkEsc(r.u)+'</td>'
+      +'<td style="'+cell+';text-align:right">'+stkHaNum(r.ha)+'</td><td style="'+cell+';text-align:center;'+STK_ST_CSS[r.lv]+'">'+STK_ST_LBL[r.lv]+'</td></tr>';
+  });
+  h+='</table>';
+  if(S.out.length) h+='<div style="margin-top:12px;font-size:13px;line-height:1.6"><b style="color:#d93025">หมดแล้ว '+S.out.length+' ชนิด:</b> '+S.out.map(function(r){ return stkEsc(r.n); }).join(', ')+'</div>';
+  return h+'<div style="margin-top:8px;font-size:10px;color:#777">พอใช้ (Ha) = คงเหลือ ÷ อัตราใช้ต่อ Ha</div></div>';
 }
 // รายงาน Excel (.xls แบบตาราง HTML — Excel เปิดได้ อาจเตือนนามสกุลตอนเปิดครั้งแรก) ข้อมูลชุดเดียวกับรายงาน PNG
 function stkExcel(){
   if(!stkHasData()){ toast('ยังไม่มีสารที่เริ่มนับ — กรอกยอดตั้งต้นในแท็บ STOCK ก่อน'); return; }
-  var rows=stkData.rows.filter(stkStarted), num=function(v){ return v===null||v===undefined?'':Math.round(v*1000)/1000; };
-  var hd=['สาร','หน่วย','วันที่นับ','ตั้งต้นคลัง','รับเข้า','เบิกขึ้นรถ','คงคลัง','ตั้งต้นรถ','ใช้ผสม','บนรถ','อัตรา/Ha','พอใช้ (Ha)','ผลต่างคลัง','ผลต่างรถ'];
-  var st='border:1px solid #999;padding:3px 6px', neg='color:#d93025;font-weight:bold';
+  var S=stkSummary(), st='border:1px solid #999;padding:3px 6px';
   var h='<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Stock</x:Name></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head><body>'
-    +'<table style="border-collapse:collapse;font-family:Arial,Tahoma;font-size:11pt"><tr><td colspan="14" style="font-size:14pt;font-weight:bold">Mega Farm · รายงานสต๊อกสารเคมี ('+todayISO()+') · ข้อมูลคำนวณ '+stkEsc(stkData.at||'-')+'</td></tr><tr>'
-    +hd.map(function(x){ return '<th style="'+st+';background:#1a3d26;color:#fff">'+x+'</th>'; }).join('')+'</tr>';
-  rows.forEach(function(r){
-    var c=function(v,ng){ return '<td style="'+st+';text-align:right'+(ng?';'+neg:'')+'">'+num(v)+'</td>'; };
-    var hx=stkHa(r), hc=hx.lv==='yel'?';background:#ffd84d;font-weight:bold':(hx.lv==='red'||hx.lv==='out'?';background:#d93025;color:#fff;font-weight:bold':'');
-    h+='<tr><td style="'+st+';font-weight:bold">'+stkEsc(chemLabel(r.n))+'</td><td style="'+st+'">'+stkEsc(r.u)+'</td><td style="'+st+'">'+stkEsc(r.cd)+'</td>'
-      +c(r.c0w===null?0:r.c0w)+c(r.recv)+c(r.ld)+c(r.wh,r.wh<-1e-9)+c(r.c0t===null?0:r.c0t)+c(r.mx)+c(r.tr,r.tr<-1e-9)+c(hx.rate)
-      +'<td style="'+st+';text-align:right'+hc+'">'+(hx.ha===null?'':Math.floor(hx.ha*10+1e-6)/10)+'</td>'
-      +c(r.dw,r.dw!==null&&Math.abs(r.dw)>1e-9)+c(r.dt,r.dt!==null&&Math.abs(r.dt)>1e-9)+'</tr>';
+    +'<table style="border-collapse:collapse;font-family:Arial,Tahoma;font-size:11pt"><tr><td colspan="7" style="font-size:14pt;font-weight:bold">Mega Farm · รายงานสรุปสต๊อกสารเคมี ('+todayISO()+')</td></tr>'
+    +'<tr><td colspan="7">ข้อมูลคำนวณ '+stkEsc(stkData.at||'-')+' · มีสต๊อก '+S.have.length+' · ใกล้หมด '+S.yel+' · ใกล้หมดมาก '+S.red+' · หมดแล้ว '+S.out.length+(S.neg?' · ติดลบ '+S.neg:'')+'</td></tr><tr>'
+    +['#','สาร','ประเภท','คงเหลือ','หน่วย','พอใช้ (Ha)','สถานะ'].map(function(x){ return '<th style="'+st+';background:#1a3d26;color:#fff">'+x+'</th>'; }).join('')+'</tr>';
+  S.have.concat(S.out).forEach(function(r,i){
+    h+='<tr><td style="'+st+'">'+(i+1)+'</td><td style="'+st+';font-weight:bold">'+stkEsc(r.n)+'</td><td style="'+st+'">'+stkEsc(r.t)+'</td>'
+      +'<td style="'+st+';text-align:right;font-weight:bold">'+(Math.round(r.q*1000)/1000)+'</td><td style="'+st+'">'+stkEsc(r.u)+'</td>'
+      +'<td style="'+st+';text-align:right">'+(r.ha===null?'':Math.floor(r.ha*10+1e-6)/10)+'</td><td style="'+st+';'+STK_ST_CSS[r.lv]+'">'+STK_ST_LBL[r.lv]+'</td></tr>';
   });
-  h+='<tr><td colspan="14" style="font-size:9pt;color:#555">คงคลัง = ตั้งต้นคลัง + รับเข้า − เบิกขึ้นรถ · บนรถ = ตั้งต้นรถ + เบิกขึ้นรถ − ใช้ผสม · ผลต่าง = นับจริง − ระบบ</td></tr></table></body></html>';
-  var blob=new Blob(['﻿'+h],{type:'application/vnd.ms-excel;charset=utf-8'});
-  p3DownloadBlob(blob,'Stock_'+todayISO()+'.xls');
+  h+='<tr><td colspan="7" style="font-size:9pt;color:#555">พอใช้ (Ha) = คงเหลือ ÷ อัตราใช้ต่อ Ha · ใกล้หมด = ต่ำกว่า '+STK_HA_YEL+' Ha · ใกล้หมดมาก = ต่ำกว่า '+STK_HA_RED+' Ha</td></tr></table></body></html>';
+  p3DownloadBlob(new Blob(['\ufeff'+h],{type:'application/vnd.ms-excel;charset=utf-8'}),'Stock_'+todayISO()+'.xls');
   toast('✅ สร้างไฟล์ Excel แล้ว');
 }
 function stkReport(){
