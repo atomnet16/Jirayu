@@ -1583,7 +1583,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.73.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.74.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -5795,6 +5795,8 @@ function cuCosts(R){
   rows.forEach(function(e){ var k=e.k||'(ไม่ระบุ)'; if(!by[k]){ by[k]={n:0,s:0}; kinds.push(k); } by[k].n++; by[k].s+=(e.h||0); sum+=(e.h||0); });
   return {rows:rows, by:by, kinds:kinds, sum:sum};
 }
+/** วันที่ข้อมูลอัปเดตล่าสุด (เวลาที่ชีต DATA AN ถูกอ่านล่าสุด) ใช้ท้ายรายงาน PNG ทุกแบบ */
+function cuUpdText(){ var u=cuData&&cuData.updated; return u?cuFd(String(u).slice(0,10))+' '+String(u).slice(11,16):'-'; }
 /** HTML ของรูป PNG (กว้าง 1080px พื้นขาว) — only = เลขครั้ง (ไม่ใส่ = ทั้งฤดู) */
 function cuPngHtml(R,only){
   var list=only?R.ev.filter(function(e){ return e.no===only; }):R.ev, n=new Date();
@@ -5826,7 +5828,7 @@ function cuPngHtml(R,only){
       +'<tr><th style="'+TH+';text-align:left;border-radius:8px 0 0 0">สารเคมี</th><th style="'+TH+'">ปริมาณรวม</th><th style="'+TH+';border-radius:0 8px 0 0">หน่วย</th></tr>'
       +R.tot.map(function(t,i){ var bg=i%2?'background:#f6faf7;':''; return '<tr><td style="'+TD+';'+bg+'text-align:left;font-weight:700">'+cuEsc(t.n)+'</td><td style="'+TD+';'+bg+'font-weight:800">'+cuFn(t.q)+'</td><td style="'+TD+';'+bg+'">'+cuEsc(t.u)+'</td></tr>'; }).join('')+'</table>';
   }
-  return h+'<div style="text-align:right;margin-top:24px;font-size:12.5px;color:#7a8a80">สร้างเมื่อ '+ts+'</div></div>';
+  return h+'<div style="text-align:right;margin-top:24px;font-size:12.5px;color:#7a8a80"><b style="color:#1A6B36">ข้อมูลอัปเดตล่าสุด '+cuUpdText()+'</b> · สร้างรายงานเมื่อ '+ts+'</div></div>';
 }
 /** สรุป 1 แผ่น A4: ① บันทึกการพ่น ② เมทริกซ์สาร×ครั้ง + รวมทั้งฤดู ③ ค่าใช้จ่ายรายครั้ง Spread/Spray (คอลัมน์ H ประเภท, I ค่าใช้จ่าย)
  *  พ่นเกิน 12 ครั้ง → แนวนอน; เนื้อหาล้นจะย่อให้พอดีแผ่น */
@@ -5871,7 +5873,7 @@ function cuSummaryHtml(R){
       +(kOrd.length>1?kOrd.map(function(k){ return '<tr><td>รวม '+cuEsc(k)+' ('+byK[k].n+' ครั้ง)</td><td class="m">'+fu(byK[k].s)+'</td></tr>'; }).join(''):'')
       +'<tr class="sum"><td>รวมค่าจ้าง Drone ทั้งฤดู'+(kOrd.length===1?' — '+cuEsc(kOrd[0]):'')+' ('+paid.length+' ครั้ง)</td><td class="m">'+fu(sum)+'</td></tr></table>';
   }
-  return h+'</div></div><div class="cus-ft">สร้างเมื่อ '+ts+'</div></div>';
+  return h+'</div></div><div class="cus-ft"><b style="color:#1A6B36">ข้อมูลอัปเดตล่าสุด '+cuUpdText()+'</b> · สร้างรายงานเมื่อ '+ts+'</div></div>';
 }
 function cuFitSummary(root){   // ย่อเนื้อหาเมื่อล้นแผ่น (วัดซ้ำเพราะความสูงเปลี่ยนตามความกว้างหลังสเกล)
   var body=root.querySelector('.cus-body'), fit=root.querySelector('.cus-fit'), k=1;
