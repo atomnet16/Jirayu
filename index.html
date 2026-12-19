@@ -1689,7 +1689,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.77.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.78.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -2585,8 +2585,7 @@ function calcTotal(){
 }
 // ═══════════════════════════════════════════════════════════
 // LD-01 — โหลดสารขึ้นรถ (สต๊อกบนรถ)
-// คงเหลือบนรถ = Σ LD − Σ MX  นับตั้งแต่วันที่ LD แรกเท่านั้น
-// (ถ้านับ MX ย้อนหลัง 660 แถวก่อนเริ่มใช้ระบบ ยอดจะติดลบทั้งหมด)
+// ยอด "บนรถตอนนี้" ใช้ระบบ STOCK แหล่งเดียว = ยอดนับบนรถ + LD − MX − RT ตั้งแต่วันที่นับ
 // ═══════════════════════════════════════════════════════════
 var ldChems = [{n:'',q:''}];
 
@@ -2602,18 +2601,17 @@ function ldRemChem(i){ ldChems.splice(i,1); if(!ldChems.length) ldChems=[{n:'',q
 
 function renderLDChems(){
   var el=document.getElementById('ld-chem-rows'); if(!el) return;
-  var st=truckStock().stock;
   var html='';
   ldChems.forEach(function(c,i){
     var u=(CHEMS.find(function(x){return x.n===c.n;})||{u:'—'}).u;
-    var have=c.n?(st[c.n]||0):null;
+    var sr=c.n?stkRow(c.n):null, onT=sr&&stkStarted(sr)?sr.tr:null;
     html+='<div class="cr"><div style="display:flex;justify-content:space-between;margin-bottom:4px">'
       +'<span style="font-size:10px;color:var(--muted)">Chemical #'+(i+1)+'</span>'
       +(ldChems.length>1?'<button class="rm" onclick="ldRemChem('+i+')">✕</button>':'')+'</div>';
     html+='<div onclick="openChem('+i+',\'ld\')" style="cursor:pointer"><input type="text" value="'+chemLabel(c.n)+'" placeholder="ជ្រើសសារធាតុ..." readonly style="cursor:pointer;margin-bottom:4px;color:'+(c.n?'var(--text)':'var(--faint)')+'"></div>';
     html+='<div class="g2"><div><label>Qty ('+u+')</label><input type="number" step=".001" placeholder="0" value="'+(c.q||'')+'" oninput="ldChems['+i+'].q=this.value" onchange="ldChems['+i+'].q=this.value;renderLDChems()"></div>';
-    html+='<div><label>លើឡានឥឡូវ (บนรถตอนนี้)</label><input type="text" value="'+(have===null?'—':have.toFixed(2)+' '+u)+'" readonly style="color:var(--muted)"></div></div>';
-    var sr=c.n?stkRow(c.n):null, q=parseFloat(c.q)||0;
+    html+='<div><label>លើឡានឥឡូវ (บนรถตอนนี้)</label><input type="text" value="'+(onT!==null?stkFmt(onT)+' '+u:'—')+'" readonly style="color:var(--muted)"></div></div>';
+    var q=parseFloat(c.q)||0;
     if(sr && stkStarted(sr)){
       var over=q>sr.wh+1e-9;
       html+='<div style="font-size:11px;margin-top:4px;color:'+(over?'var(--warn)':'var(--muted)')+'">📦 ในคลังตอนนี้ '+stkFmt(sr.wh)+' '+u+(over?' — ⚠️ เบิกเกินคลัง (ยังบันทึกได้)':'')+'</div>';
@@ -2642,6 +2640,7 @@ function submitLD(){
     season:currentSeason,createdAt:new Date().toISOString()};
   handleSave(rec,'LD-01',{id:rec.id,date:rec.date,time:rec.time,loadedBy:rec.loadedBy,truck:rec.truck,allChems:rec.allChems,note:rec.note,createdAt:rec.createdAt});
   toast('✅ LD-01 '+(isEdit?'Updated!':'បានរក្សាទុក!')+' ('+rec.id+')');
+  setTimeout(function(){ try{ stkLoad(true); }catch(e){} }, 9000);
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -3094,7 +3093,12 @@ function stkLoad(force, cb){
       try{ localStorage.setItem(STK_KEY, JSON.stringify(stkData)); }catch(e){}
     } else if(force) toast('⚠️ ดึงสต๊อกไม่สำเร็จ — แสดงข้อมูลล่าสุดในเครื่อง');
     stkRender(); renderTruckStock(); stkNegAlert(); stkLowAlert();
-    try{ if(document.getElementById('fw-ld').classList.contains('on')) renderLDChems(); }catch(e){}
+    try{ if(document.getElementById('fw-ld').classList.contains('on')){
+      // กำลังพิมพ์อยู่ → รอให้ออกจากช่องก่อน ไม่ให้คีย์บอร์ดมือถือปิดกลางคัน
+      var ae=document.activeElement, box=document.getElementById('ld-chem-rows');
+      if(ae && box.contains(ae) && !ae.readOnly) ae.addEventListener('blur', function(){ setTimeout(function(){ if(!box.contains(document.activeElement)) renderLDChems(); },300); }, {once:true});
+      else renderLDChems();
+    } }catch(e){}
     try{ if(document.getElementById('fw-st').classList.contains('on')) stRender(); }catch(e){}
     try{ if(document.getElementById('fw-rt').classList.contains('on')) rtRender(); }catch(e){}
     try{ if(document.getElementById('fw-mx').classList.contains('on')) calcTotal(); }catch(e){}
@@ -3329,63 +3333,10 @@ function stkReport(){
   }).then(function(){ if(host&&host.parentNode) host.parentNode.removeChild(host); });
 }
 
-// คงเหลือบนรถ — {start, stock, loaded, used}
-// เวลาที่ใช้จัดลำดับ: ยึดเวลาที่คีย์จริง (createdAt) เพราะสต๊อกบนรถเป็นเรื่องของลำดับก่อนหลัง
-// ถ้าไม่มี createdAt ค่อยถอยไปใช้วันที่ของรายการ
-function recTs(r){
-  var c=String(r.createdAt||'').trim();
-  if(c) return c;
-  var d=normalizeDate(r.date)||'';
-  return d ? d+'T00:00:00.000Z' : '';
-}
-function truckStock(){
-  var lds=records.filter(function(r){return r.type==='ld';});
-  if(!lds.length) return {start:null, startTs:null, stock:{}, loaded:{}, used:{}};
-  var startTs=lds.map(recTs).filter(Boolean).sort()[0]||'';
-  var start=lds.map(function(r){return normalizeDate(r.date)||'';}).filter(Boolean).sort()[0]||'';
-  var loaded={}, used={};
-  lds.forEach(function(r){
-    var ac=sanitizeAllChems(r.allChems||{}, LD_MAX);
-    Object.keys(ac).forEach(function(n){ loaded[n]=(loaded[n]||0)+(parseFloat(ac[n])||0); });
-  });
-  records.forEach(function(r){
-    if(r.type!=='mx') return;
-    // ถังที่ผสมก่อนจะมีใบ LD ใบแรก ไม่ใช่สารจากรถคันนี้ จึงไม่นับ
-    // (เทียบเวลาที่คีย์ ไม่ใช่แค่วันที่ ไม่งั้นงานที่คีย์ไว้ก่อนหน้าในวันเดียวกันจะทำให้ยอดติดลบ)
-    if(startTs && recTs(r) && recTs(r) < startTs) return;
-    var ac=sanitizeAllChems(r.allChems||{});
-    Object.keys(ac).forEach(function(n){ used[n]=(used[n]||0)+(parseFloat(ac[n])||0); });
-  });
-  var stock={};
-  Object.keys(loaded).forEach(function(n){ stock[n]=loaded[n]-(used[n]||0); });
-  Object.keys(used).forEach(function(n){ if(!(n in stock)) stock[n]=-used[n]; });
-  return {start:start, startTs:startTs, stock:stock, loaded:loaded, used:used};
-}
-
+// คงเหลือบนรถ: ใช้ยอดจากระบบ STOCK เท่านั้น (ยังไม่มีข้อมูล = ไม่แสดง)
 function renderTruckStock(){
   var el=document.getElementById('truck-stock'); if(!el) return;
-  if(stkHasData()){ el.innerHTML=stkHomeHtml(); stkBadge(); return; }
-  var ts=truckStock();
-  var names=Object.keys(ts.stock).filter(function(n){ return Math.abs(ts.stock[n])>0.001; });
-  if(!names.length){ el.innerHTML=''; return; }
-  names.sort(function(a,b){ return ts.stock[b]-ts.stock[a]; });
-  var html='<div class="sec">🚚 ថ្នាំលើឡាន (สารคงเหลือบนรถ)</div>'
-    +'<div class="card" style="margin-bottom:13px;padding:11px 13px">'
-    +'<div style="font-size:10px;color:var(--muted);margin-bottom:7px">นับตั้งแต่ '+ts.start+' · โหลดขึ้น − เบิกใช้หน้าแปลง</div>';
-  names.forEach(function(n){
-    var u=(CHEMS.find(function(x){return x.n===n;})||{u:''}).u;
-    var v=ts.stock[n];
-    var col=v<-0.001?'var(--danger)':(v<0.001?'var(--muted)':'var(--acc)');
-    html+='<div style="display:flex;justify-content:space-between;align-items:baseline;padding:3px 0;border-bottom:1px dotted var(--bdr);font-size:12px">'
-      +'<span style="color:var(--text)">'+chemLabel(n)+'</span>'
-      +'<span style="font-weight:800;color:'+col+'">'+v.toFixed(2)+' '+u
-      +'<span style="font-size:9px;color:var(--muted);font-weight:400"> (ขึ้น '+(ts.loaded[n]||0).toFixed(2)+' · ใช้ '+(ts.used[n]||0).toFixed(2)+')</span></span>'
-      +'</div>';
-  });
-  var neg=names.filter(function(n){return ts.stock[n]<-0.001;});
-  if(neg.length) html+='<div style="font-size:10px;color:var(--danger);margin-top:7px">⚠️ ติดลบ '+neg.length+' ชนิด — ใช้มากกว่าที่คีย์ขึ้นรถ ตรวจว่าลืมคีย์ LD หรือไม่</div>';
-  html+='</div>';
-  el.innerHTML=html;
+  if(stkHasData()){ el.innerHTML=stkHomeHtml(); stkBadge(); } else el.innerHTML='';
 }
 
 function submitMX(){
@@ -3413,6 +3364,7 @@ function submitMX(){
     season:currentSeason,note:document.getElementById('mx-note').value,createdAt:new Date().toISOString()};
   handleSave(rec,'MX-01',{id:rec.id,date:rec.date,time:rec.time,mixer:rec.mixer,plot:rec.plot,sprayer:rec.sprayer,waterPerTank:rec.waterPerTank,totalWater:rec.totalWater,allChems:rec.allChems,cropType:rec.cropType,season:rec.season,note:rec.note,createdAt:rec.createdAt});
   toast('✅ MX-01 '+(isEdit?'Updated!':'បានរក្សាទុក!')+' ('+rec.id+')');
+  setTimeout(function(){ try{ stkLoad(true); }catch(e){} }, 9000);
   try{ var _bw=mxBackdateWarn(rec,isEdit); if(_bw) setTimeout(function(){ toast(_bw); },2200); }catch(e){}
   if(_srl){ try{ srMxCommit(_srl,rec); }catch(e){ console.warn('SR link failed',e); } }
 }
@@ -3664,12 +3616,13 @@ function doExport(){
       lines.push([r.id,r.date,r.time||'',r.loadedBy||'',r.truck||'',
         Object.entries(sanitizeAllChems(r.allChems||{}, LD_MAX)).map(function(e){return e[0]+':'+parseFloat(e[1]).toFixed(2);}).join('|')].join('\t'));
     });
-    var ts=truckStock();
-    lines.push('');
-    lines.push('=== Truck Stock (นับตั้งแต่ '+(ts.start||'-')+') ===');
-    Object.keys(ts.stock).forEach(function(n){
-      lines.push([n, ts.stock[n].toFixed(3), 'ขึ้น '+(ts.loaded[n]||0).toFixed(3), 'ใช้ '+(ts.used[n]||0).toFixed(3)].join('\t'));
-    });
+    if(stkHasData()){
+      lines.push('');
+      lines.push('=== Truck Stock (ระบบ STOCK · '+(stkData.at||'-')+') ===');
+      stkData.rows.filter(stkStarted).forEach(function(r){
+        lines.push([r.n, stkFmt(r.tr), 'นับตั้งต้น '+stkFmt(r.c0t), 'ขึ้น '+stkFmt(r.ld), 'ใช้ '+stkFmt(r.mx)].join('\t'));
+      });
+    }
   }
   var txt=lines.join('\n');
   function copied(){var el=document.getElementById('exp-ok');el.style.display='block';setTimeout(function(){el.style.display='none';},3000);}

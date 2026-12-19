@@ -1,4 +1,4 @@
-const CACHE = 'chemcontrol-v125';
+const CACHE = 'chemcontrol-v126';
 const STATIC = [
   '/Jirayu/',
   '/Jirayu/index.html',
