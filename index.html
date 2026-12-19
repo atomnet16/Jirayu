@@ -377,6 +377,14 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
 .cs-tb td.st{font-weight:700;color:var(--muted)}
 .cs-tb tr.sum td{font-weight:900;color:var(--acc);border-top:2px solid var(--acc);background:#fff}
 .cs-tb tr.tap td{cursor:pointer}
+/* ตารางพอดีจอ ไม่ต้องเลื่อน: ความกว้างตามสัดส่วน, ส่วนต่างเป็นตัวเลขเล็กใต้ค่าหลัก */
+.cs-tb.cs-fit{min-width:0;table-layout:fixed;font-size:12.5px}
+.cs-fit th{padding:6px 1px;font-size:10px;white-space:normal}
+.cs-fit td{padding:6px 2px;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+.cs-fit td:first-child,.cs-fit th:first-child{text-align:left;padding-left:7px}
+.cs-fit td small{display:block;font-size:10.5px;line-height:1.25;font-weight:800}
+.cs-fit td small.cs-sub{font-weight:500;color:var(--muted);font-size:10px}
+.cs-fit td.nw span{white-space:nowrap}
 .cs-up{color:var(--orange);font-weight:800}.cs-dn{color:var(--teal);font-weight:800}.cs-bad{color:var(--danger);font-weight:800}
 .cs-pend{color:var(--muted);font-style:italic}
 .cs-ret td{opacity:.6;text-decoration:line-through}
@@ -1681,7 +1689,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.76.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.77.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -6681,21 +6689,25 @@ function csQuick(k,silent){
 function csPl(r){ return '<small style="color:var(--muted);font-weight:700;display:inline-block;min-width:20px">'+(r.n||'')+'</small> <b>'+cuEsc(r.t)+'</b>'; }
 function cs2(v){ return v==null?'–':(+v).toFixed(2); }
 function csSign(v){ if(v==null) return '–'; if(Math.abs(v)<0.005) return '0.00'; return (v>0?'+':'')+(+v).toFixed(2); }
-function csAvg(a){ return a.length?a.reduce(function(s,x){ return s+x; },0)/a.length:null; }
+/** เฉลี่ยถ่วงน้ำหนัก = Σ(ค่า×น้ำหนัก) ÷ Σน้ำหนัก · ข้ามคันที่ไม่มีค่าหรือไม่มีน้ำหนัก
+ *  %MC MGF ถ่วงด้วยตันต้นทาง · %MC CPF ถ่วงด้วยตันปลายทาง (ไม่ใช้ค่าเฉลี่ยธรรมดา) */
+function csWavg(a){ var n=0,d=0; a.forEach(function(p){ if(p[0]!=null&&p[1]>0){ n+=p[0]*p[1]; d+=p[1]; } }); return d?n/d:null; }
 /** สรุปชุดแถว: คันส่งจริง (ไม่รวมตีกลับ), ตันต้นทาง/ปลายทางเฉพาะคันที่มีผล CPF แล้ว, MC เฉลี่ย, จำนวนแต่ละเกรด */
 function csSum(rows){
-  var S={n:0, ret:0, pend:0, done:0, o:0, oAll:0, w:0, mm:[], mc:[], dmc:[], g:{}};
+  var S={n:0, ret:0, pend:0, done:0, o:0, oAll:0, w:0, mm:[], mc:[], pm:[], pc:[], g:{}};
   rows.forEach(function(r){
     if(r.x){ S.ret++; return; }
     S.n++; S.oAll+=r.o||0;
-    if(r.mm!=null) S.mm.push(r.mm);
+    S.mm.push([r.mm,r.o]);
     if(r.w==null){ S.pend++; return; }
     S.done++; S.o+=r.o||0; S.w+=r.w;
-    if(r.mc!=null){ S.mc.push(r.mc); if(r.mm!=null) S.dmc.push(r.mc-r.mm); }
+    if(r.mc!=null){ S.mc.push([r.mc,r.w]); if(r.mm!=null&&r.o>0&&r.w>0){ S.pm.push([r.mm,r.o]); S.pc.push([r.mc,r.w]); } }
     var g=r.g||'?'; S.g[g]=(S.g[g]||0)+1;
   });
   S.dw=S.done?S.w-S.o:null; S.dwp=S.done&&S.o?S.dw/S.o*100:null;
-  S.amm=csAvg(S.mm); S.amc=csAvg(S.mc); S.admc=csAvg(S.dmc);
+  S.amm=csWavg(S.mm); S.amc=csWavg(S.mc);
+  // ส่วนต่าง = CPF ถ่วงน้ำหนัก − MGF ถ่วงน้ำหนัก เฉพาะคันที่มีค่าครบทั้งสองฝั่ง
+  S.admc=S.pc.length?csWavg(S.pc)-csWavg(S.pm):null;
   return S;
 }
 function csGradeChips(S){
@@ -6710,27 +6722,27 @@ function csKpis(S){
     +'<div class="cs-k"><small>จำนวนรถ</small><b>'+S.n+'</b><i style="color:var(--muted)">คัน</i></div>'
     +'<div class="cs-k"><small>ต้นทาง (ตัน)</small><b>'+cuFn(S.oAll)+'</b><i style="color:var(--muted)">MGF</i></div>'
     +'<div class="cs-k"><small>ปลายทาง (ตัน)</small><b>'+(S.done?cuFn(S.w):'–')+'</b><i class="'+dwc+'">'+(S.dw==null?'รอผล':csSign(S.dw)+' t ('+csSign(S.dwp)+'%)')+'</i></div>'
-    +'<div class="cs-k"><small>%MC MGF เฉลี่ย</small><b>'+cs2(S.amm)+'</b></div>'
-    +'<div class="cs-k"><small>%MC CPF เฉลี่ย</small><b>'+cs2(S.amc)+'</b></div>'
+    +'<div class="cs-k"><small>%MC MGF เฉลี่ยถ่วง นน.</small><b>'+cs2(S.amm)+'</b></div>'
+    +'<div class="cs-k"><small>%MC CPF เฉลี่ยถ่วง นน.</small><b>'+cs2(S.amc)+'</b></div>'
     +'<div class="cs-k"><small>ต่าง CPF−MGF</small><b class="'+dmc+'">'+csSign(S.admc)+'</b></div>'
     +'</div>'+csGradeChips(S)
-    +(S.pend&&S.done?'<div class="cs-note">* ปลายทาง / ส่วนต่างน้ำหนัก คิดเฉพาะ '+S.done+' คันที่ลงผล CPF แล้ว</div>':'');
+    +(S.pend&&S.done?'<div class="cs-note">* ปลายทาง / ส่วนต่างน้ำหนัก คิดเฉพาะ '+S.done+' คันที่ลงผล CPF แล้ว · %MC เฉลี่ยถ่วงน้ำหนักด้วยตัน (MGF=ต้นทาง, CPF=ปลายทาง)</div>':'');
 }
 /** ตารางรายคัน — คอลัมน์ตาม Sheet: No. · ทะเบียน · ต้นทาง · ปลายทาง · %MC MGF · %MC CPF · ต่าง · Grade CPF */
 function csTruckTable(rows,withDate){
-  var h='<div class="cs-tw"><table class="cs-tb"><tr><th class="sd" style="min-width:104px">No. · ทะเบียน</th>'+(withDate?'<th>วันที่</th>':'')
-    +'<th>ต้นทาง<br>(ตัน)</th><th>ปลายทาง<br>(ตัน)</th><th>ต่าง<br>(ตัน)</th><th>%MC<br>MGF</th><th>%MC<br>CPF</th><th>%MC<br>CPF−MGF</th><th>Grade<br>CPF</th></tr>';
+  var h='<div class="cs-tw"><table class="cs-tb cs-fit"><colgroup><col style="width:27%"><col style="width:15%"><col style="width:17%"><col style="width:14%"><col style="width:17%"><col style="width:10%"></colgroup>'
+    +'<tr><th>ทะเบียน</th><th>ต้นทาง<br>(ตัน)</th><th>ปลายทาง<br>(ตัน)</th><th>%MC<br>MGF</th><th>%MC<br>CPF</th><th>เกรด</th></tr>';
   rows.forEach(function(r){
-    if(r.x){ h+='<tr class="cs-ret"><td class="sd">'+csPl(r)+'</td>'+(withDate?'<td>'+cuFd(r.d)+'</td>':'')+'<td>'+cs2(r.o)+'</td><td class="cs-rtag" colspan="6">ตีกลับ (Return)</td></tr>'; return; }
+    var id='<td><b>'+cuEsc(r.t)+'</b><small class="cs-sub">'+(withDate?cuFd(r.d)+' · ':'')+'คันที่ '+(r.n||'-')+'</small></td>';
+    if(r.x){ h+='<tr class="cs-ret">'+id+'<td>'+cs2(r.o)+'</td><td class="cs-rtag" colspan="4">ตีกลับ (Return)</td></tr>'; return; }
     var pend=r.w==null, dw=pend?null:r.w-(r.o||0), dm=(r.mc!=null&&r.mm!=null)?r.mc-r.mm:null;
-    h+='<tr><td class="sd">'+csPl(r)+'</td>'+(withDate?'<td>'+cuFd(r.d)+'</td>':'')
-      +'<td>'+cs2(r.o)+'</td>'
-      +(pend?'<td class="cs-pend" colspan="2">รอผล CPF</td>':'<td><b>'+cs2(r.w)+'</b></td><td class="'+(dw<0?'cs-bad':'cs-dn')+'">'+csSign(dw)+'</td>')
+    h+='<tr>'+id+'<td>'+cs2(r.o)+'</td>'
+      +(pend?'<td class="cs-pend">รอผล<br>CPF</td>':'<td><b>'+cs2(r.w)+'</b><small class="'+(dw<0?'cs-bad':'cs-dn')+'">'+csSign(dw)+'</small></td>')
       +'<td>'+cs2(r.mm)+'</td>'
-      +(r.mc==null?'<td class="cs-pend">–</td><td>–</td>':'<td><b>'+cs2(r.mc)+'</b></td><td class="'+(dm>0?'cs-up':'cs-dn')+'">'+csSign(dm)+'</td>')
+      +(r.mc==null?'<td class="cs-pend">–</td>':'<td><b>'+cs2(r.mc)+'</b>'+(dm==null?'':'<small class="'+(dm>0?'cs-up':'cs-dn')+'">'+csSign(dm)+'</small>')+'</td>')
       +'<td><b'+(r.g&&r.g!=='2'?' class="cs-up"':'')+'>'+(r.g?cuEsc(r.g):'–')+'</b></td></tr>';
   });
-  return h+'</table></div>';
+  return h+'</table></div><div class="cs-note">ตัวเลขเล็กใต้ปลายทาง = ต่างจากต้นทาง (ตัน) · ใต้ %MC CPF = ต่างจาก MGF</div>';
 }
 function csRowsOf(d){ return csData.rows.filter(function(r){ return r.d===d; }).sort(function(a,b){ return (a.n||0)-(b.n||0); }); }
 function csRowsIn(f,t){ return csData.rows.filter(function(r){ return (!f||r.d>=f)&&(!t||r.d<=t); }); }
@@ -6745,7 +6757,7 @@ function csRender(){
     document.getElementById('cs-prev').disabled=i>=ds.length-1; document.getElementById('cs-next').disabled=i<=0;
     var rows=csRowsOf(csSt.date), S=csSum(rows);
     h+='<div class="cu-sec"><span>① สรุปวันที่ตัก '+cuFd(csSt.date)+'</span><span>ลงของ CPF วันถัดไป</span></div>'+csKpis(S);
-    h+='<div class="cu-sec"><span>② รายคัน</span><span>เลื่อนซ้าย-ขวาดูครบ</span></div>'+csTruckTable(rows,false);
+    h+='<div class="cu-sec"><span>② รายคัน</span><span>ตัวเลขเล็ก = ส่วนต่าง</span></div>'+csTruckTable(rows,false);
   } else {
     var f=csSt.from, t=csSt.to;
     if(f&&t&&f>t){ body.innerHTML='<div class="cu-empty">⚠️ วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด</div>'; return; }
@@ -6758,18 +6770,20 @@ function csRender(){
 }
 function csDatesIn(rows){ var o={}; rows.forEach(function(r){ o[r.d]=1; }); return Object.keys(o).sort(); }
 function csDayTable(rows){
-  var h='<div class="cs-tw"><table class="cs-tb"><tr><th class="sd">วันที่ตัก</th><th>คัน</th><th>ต้นทาง<br>(ตัน)</th><th>ปลายทาง<br>(ตัน)</th><th>ต่าง<br>(ตัน)</th><th>%MC MGF<br>เฉลี่ย</th><th>%MC CPF<br>เฉลี่ย</th><th>ต่าง<br>MC</th><th>เกรด</th></tr>';
+  var dest=function(S){ return S.done?'<b>'+cs2(S.w)+'</b><small class="'+(S.dw<0?'cs-bad':'cs-dn')+'">'+csSign(S.dw)+(S.pend?' *':'')+'</small>':'<span class="cs-pend">รอ</span>'; };
+  var mcs=function(S){ return S.amc==null?'–':'<b>'+cs2(S.amc)+'</b>'+(S.admc==null?'':'<small class="'+(S.admc>0?'cs-up':'cs-dn')+'">'+csSign(S.admc)+'</small>'); };
+  var h='<div class="cs-tw"><table class="cs-tb cs-fit"><colgroup><col style="width:22%"><col style="width:16%"><col style="width:18%"><col style="width:14%"><col style="width:15%"><col style="width:15%"></colgroup>'
+    +'<tr><th>วันที่ตัก</th><th>ต้นทาง<br>(ตัน)</th><th>ปลายทาง<br>(ตัน)</th><th>%MC<br>MGF</th><th>%MC<br>CPF</th><th>เกรด</th></tr>';
   csDatesIn(rows).forEach(function(d){
     var S=csSum(rows.filter(function(r){ return r.d===d; }));
-    var gs=Object.keys(S.g).sort().map(function(g){ return g+'×'+S.g[g]; }).join(' ');
-    h+='<tr class="tap" onclick="csGoDay(\''+d+'\')"><td class="sd" style="font-weight:800;color:var(--text)">'+cuFd(d)+'</td><td>'+S.n+(S.ret?'<small class="cs-bad"> +'+S.ret+'R</small>':'')+'</td>'
-      +'<td>'+cs2(S.oAll)+'</td><td>'+(S.done?cs2(S.w):'<span class="cs-pend">รอ</span>')+(S.pend&&S.done?'<small class="cs-pend">*</small>':'')+'</td>'
-      +'<td class="'+(S.dw<0?'cs-bad':'cs-dn')+'">'+csSign(S.dw)+'</td><td>'+cs2(S.amm)+'</td><td>'+cs2(S.amc)+'</td>'
-      +'<td class="'+(S.admc>0?'cs-up':'cs-dn')+'">'+csSign(S.admc)+'</td><td style="font-size:11.5px">'+(gs||'–')+'</td></tr>';
+    var gs=Object.keys(S.g).sort().map(function(g){ return '<span>'+cuEsc(g)+'×'+S.g[g]+'</span>'; }).join(' ');
+    var fd=cuFd(d), m=fd.match(/^(.*?)\s+(\d{4})$/);
+    h+='<tr class="tap" onclick="csGoDay(\''+d+'\')"><td><b>'+cuEsc(m?m[1]:fd)+'</b><small class="cs-sub">'+(m?m[2]+' · ':'')+S.n+' คัน'+(S.ret?' <span class="cs-bad">+'+S.ret+'R</span>':'')+'</small></td>'
+      +'<td>'+cs2(S.oAll)+'</td><td>'+dest(S)+'</td><td>'+cs2(S.amm)+'</td><td>'+mcs(S)+'</td><td class="nw" style="font-size:11px">'+(gs||'–')+'</td></tr>';
   });
   var T=csSum(rows);
-  h+='<tr class="sum"><td class="sd">รวม</td><td>'+T.n+'</td><td>'+cs2(T.oAll)+'</td><td>'+(T.done?cs2(T.w):'–')+'</td><td>'+csSign(T.dw)+'</td><td>'+cs2(T.amm)+'</td><td>'+cs2(T.amc)+'</td><td>'+csSign(T.admc)+'</td><td></td></tr>';
-  return h+'</table></div><div class="cs-note">* วันนั้นยังมีบางคันรอผล CPF — ปลายทาง/ส่วนต่างคิดเฉพาะคันที่มีผลแล้ว</div>';
+  h+='<tr class="sum"><td><b>รวม</b><small class="cs-sub">'+T.n+' คัน</small></td><td>'+cs2(T.oAll)+'</td><td>'+(T.done?'<b>'+cs2(T.w)+'</b><small>'+csSign(T.dw)+'</small>':'–')+'</td><td>'+cs2(T.amm)+'</td><td>'+mcs(T)+'</td><td></td></tr>';
+  return h+'</table></div><div class="cs-note">ตัวเลขเล็กใต้ปลายทาง = ส่วนต่าง (ตัน) · ใต้ %MC CPF = ต่างจาก MGF · %MC เฉลี่ยถ่วงน้ำหนักด้วยตัน (MGF=ต้นทาง, CPF=ปลายทาง)<br>* วันนั้นยังมีบางคันรอผล CPF — ปลายทาง/ส่วนต่างคิดเฉพาะคันที่มีผลแล้ว</div>';
 }
 function csGoDay(d){ csSt.date=d; document.getElementById('cs-date').value=d; csMode('day'); window.scrollTo(0,0); }
 /** ข้อความสรุปสำหรับวางใน LINE / รายงาน */
@@ -6782,7 +6796,7 @@ function csCopy(){
     'จำนวนรถ: '+S.n+' คัน'+(S.ret?' (ตีกลับ '+S.ret+')':''),
     'ต้นทาง: '+cuFn(S.oAll)+' ตัน',
     'ปลายทาง: '+(S.done?cuFn(S.w)+' ตัน (ต่าง '+csSign(S.dw)+' t / '+csSign(S.dwp)+'%)':'รอผล CPF'),
-    '%MC เฉลี่ย MGF '+cs2(S.amm)+' · CPF '+cs2(S.amc)+' (ต่าง '+csSign(S.admc)+')',
+    '%MC เฉลี่ยถ่วงน้ำหนัก MGF '+cs2(S.amm)+' · CPF '+cs2(S.amc)+' (ต่าง '+csSign(S.admc)+')',
     'เกรด: '+(ks.map(function(g){ return '#'+g+' = '+S.g[g]+' คัน'; }).join(', ')||'–')+(S.pend?' · รอผล '+S.pend+' คัน':'')];
   if(day){ L.push(''); rows.forEach(function(r){ L.push((r.n||'')+'. '+r.t+'  '+(r.x?'ตีกลับ':(r.w==null?cs2(r.o)+' t · รอผล':cs2(r.o)+'→'+cs2(r.w)+' t · MC '+cs2(r.mc)+' · G'+(r.g||'–')))); }); }
   var txt=L.join('\n');
