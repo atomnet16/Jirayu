@@ -18,7 +18,7 @@ export async function run() {
     add('APP_VERSION', typeof APP_VERSION === 'string', APP_VERSION);
 
     // 1) ทุกฟอร์มเปิด/ปิดได้
-    ['mx', 'ld', 'sr', 'ev', 'lb', 'p3', 'cu'].forEach(f => {
+    ['mx', 'ld', 'sr', 'ev', 'lb', 'p3', 'cu', 'cs'].forEach(f => {
       try { showForm(f); const on = document.getElementById('fw-' + f).classList.contains('on'); hideForm(); add('form ' + f + ' opens', on); }
       catch (e) { add('form ' + f + ' opens', false, e.message); }
     });

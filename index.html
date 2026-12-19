@@ -340,6 +340,60 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
 }
 /* TOAST */
 #toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:var(--acc);color:#FFFFFF;border-radius:20px;padding:7px 16px;font-size:12px;font-weight:700;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+
+/* CS-01 ขายข้าวโพด (อ่านจาก Sell_corn_final › Sell corn) */
+.cs-seg{display:flex;background:var(--card);border:1px solid var(--bdr);border-radius:12px;padding:3px;margin-bottom:10px}
+.cs-seg button{flex:1;border:none;background:none;padding:10px 4px;border-radius:9px;font-size:14px;font-weight:800;color:var(--muted);cursor:pointer;font-family:inherit}
+.cs-seg button.on{background:var(--acc);color:#fff}
+.cs-day{display:flex;gap:6px;align-items:center}
+.cs-day select{flex:1;font-size:16px;font-weight:800}
+.cs-day button{flex:none;width:44px;height:44px;border-radius:10px;border:1.5px solid var(--acc);background:#fff;color:var(--acc);font-size:18px;font-weight:900;cursor:pointer}
+.cs-day button:disabled{opacity:.35}
+.cs-rng{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cs-rng>div{min-width:0}
+.cs-rng input{font-size:15px;font-weight:700;width:100%;min-width:0;box-sizing:border-box;padding-left:8px;padding-right:6px}
+.cs-quick{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.cs-quick button{flex:1;border:1px solid var(--bdr);background:#fff;color:var(--acc);border-radius:8px;padding:7px 4px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.cs-kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:4px}
+.cs-k{background:var(--card);border:1px solid var(--bdr);border-radius:12px;padding:9px 6px;text-align:center}
+.cs-k small{display:block;font-size:10.5px;color:var(--muted);font-weight:700}
+.cs-k b{display:block;font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;margin-top:2px}
+.cs-k i{display:block;font-style:normal;font-size:11px;font-weight:700;margin-top:1px}
+.cs-grades{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.cs-g{font-size:12px;font-weight:800;padding:4px 10px;border-radius:20px;background:rgba(26,107,54,.12);color:var(--acc)}
+.cs-g.w{background:rgba(181,83,10,.13);color:var(--orange)}.cs-g.p{background:rgba(0,0,0,.06);color:var(--muted)}
+.cs-tw{overflow-x:auto;-webkit-overflow-scrolling:touch;background:var(--card);border:1px solid var(--bdr);border-radius:12px}
+.cs-tb{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;width:100%;min-width:560px}
+.cs-tb th{font-size:10.5px;color:#fff;background:var(--acc);font-weight:700;padding:7px 5px;text-align:center;line-height:1.2;white-space:nowrap}
+.cs-tb td{padding:8px 5px;border-bottom:1px solid rgba(26,107,54,.12);text-align:center;white-space:nowrap;background:var(--surf)}
+.cs-tb tr:nth-child(even) td{background:var(--card)}
+.cs-tb .st{position:sticky;left:0;z-index:1;width:36px;min-width:36px;max-width:36px;padding-left:2px;padding-right:2px}
+.cs-tb .sd{position:sticky;left:0;z-index:1;min-width:96px;text-align:left;box-shadow:2px 0 0 rgba(26,107,54,.15)}
+.cs-tb th.sd{z-index:2;text-align:center}
+#fw-cs .cu-bar{z-index:5}
+.cs-tb th.st{z-index:2}
+.cs-tb .st2{position:sticky;left:36px;z-index:1;font-weight:800;box-shadow:2px 0 0 rgba(26,107,54,.15)}
+.cs-tb th.st2{z-index:2}
+.cs-tb td.st{font-weight:700;color:var(--muted)}
+.cs-tb tr.sum td{font-weight:900;color:var(--acc);border-top:2px solid var(--acc);background:#fff}
+.cs-tb tr.tap td{cursor:pointer}
+.cs-up{color:var(--orange);font-weight:800}.cs-dn{color:var(--teal);font-weight:800}.cs-bad{color:var(--danger);font-weight:800}
+.cs-pend{color:var(--muted);font-style:italic}
+.cs-ret td{opacity:.6;text-decoration:line-through}
+.cs-tb td.sd{background:#fbfcf9}
+.cs-tb tr:nth-child(even) td.sd{background:#eef3ec}
+.cs-tb tr.sum td.sd{background:#fff}
+.cs-ret td.cs-rtag{text-decoration:none;opacity:1;color:var(--danger);font-weight:800}
+.cs-pl{display:flex;align-items:center;gap:10px;width:100%;background:var(--card);border:1px solid var(--bdr);border-radius:12px;padding:12px;margin-bottom:7px;font-family:inherit;font-size:15px;text-align:left;color:var(--text);cursor:pointer}
+.cs-pl b{flex:1}.cs-pl span{font-size:13px;color:var(--muted)}.cs-pl i{font-style:normal;font-weight:800;color:var(--orange);font-size:13px}
+.cs-ph{max-height:46vh;overflow:auto;border:1px solid var(--bdr);border-radius:10px;background:#fff;margin:8px 0}
+.cs-ph img{display:block;width:100%}.cs-ph.z img{width:230%;max-width:none}
+.cs-pb{display:block;text-align:center;background:var(--acc);color:#fff;border-radius:10px;padding:13px;font-size:15px;font-weight:800;cursor:pointer}
+.cs-gr{display:flex;gap:6px}.cs-gr button{flex:1;padding:12px 0;border:1.5px solid var(--bdr);background:#fff;border-radius:10px;font-size:16px;font-weight:800;font-family:inherit;color:var(--text);cursor:pointer}
+.cs-gr button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.cs-f{margin-top:10px}.cs-f input{width:100%;box-sizing:border-box;font-size:18px;font-weight:800}
+.cs-chk{margin:10px 0;padding:10px;border-radius:10px;background:rgba(26,107,54,.08);font-size:13.5px;line-height:1.6}.cs-chk.bad{background:rgba(217,48,37,.1);color:var(--danger);font-weight:700}
+.cs-note{font-size:11px;color:var(--muted);margin:6px 2px 0;line-height:1.5}
 </style>
 </head>
 <body>
@@ -429,11 +483,17 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
       <div class="fe">คืนสารจากรถเข้าคลัง</div>
       <span class="badge" style="background:rgba(26,107,54,.15);color:var(--acc)">RT-01</span>
     </div>
-    <div class="fcard ctr" onclick="showForm('cu'); cuOpen();">
+    <div class="fcard" onclick="showForm('cu'); cuOpen();">
       <div style="width:78px;height:78px;display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:2px">📋</div>
       <div class="fk">របាយការណ៍ចំការ</div>
       <div class="fe">รายงานการใช้สารรายแปลง</div>
       <span class="badge" style="background:rgba(26,107,54,.15);color:var(--acc)">CU-01</span>
+    </div>
+    <div class="fcard" onclick="showForm('cs'); csOpen();">
+      <div style="width:78px;height:78px;display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:2px">🚛</div>
+      <div class="fk">លក់ពោត</div>
+      <div class="fe">ขายข้าวโพด (ส่ง CPF)</div>
+      <span class="badge" style="background:rgba(181,83,10,.13);color:var(--orange)">CS-01</span>
     </div>
   </div>
   <button onclick="doRefresh()" style="width:100%;background:rgba(91,164,245,.12);border:1px solid rgba(91,164,245,.35);color:var(--blue);border-radius:10px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-bottom:13px">
@@ -804,6 +864,44 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
       </div>
     </div>
   </div>
+</div>
+
+<!-- CS-01 · ขายข้าวโพด (อ่านจาก Sell_corn_final › Sell corn ผ่าน gas/CornSalesApi.gs) -->
+<div class="fw" id="fw-cs">
+  <div class="fhdr">
+    <button class="back" onclick="hideForm()">← ត្រឡប់</button>
+    <div class="ftitle">🚛 ขายข้าวโพด</div>
+    <span class="badge" style="background:rgba(181,83,10,.13);color:var(--orange)">CS-01</span>
+  </div>
+  <div class="cs-seg">
+    <button id="cs-m-day" class="on" onclick="csMode('day')">📅 รายวัน</button>
+    <button id="cs-m-rng" onclick="csMode('rng')">📊 ช่วงวันที่</button>
+    <button id="cs-m-cpf" onclick="csMode('cpf')">📷 ลงผล CPF</button>
+  </div>
+  <div class="cu-pick" id="cs-pick-day">
+    <label>วันที่ตัก (DATE)</label>
+    <div class="cs-day">
+      <button id="cs-prev" onclick="csStep(1)" title="วันก่อนหน้า">‹</button>
+      <select id="cs-date" onchange="csOnDate()"></select>
+      <button id="cs-next" onclick="csStep(-1)" title="วันถัดไป">›</button>
+    </div>
+  </div>
+  <div class="cu-pick" id="cs-pick-rng" style="display:none">
+    <div class="cs-rng">
+      <div><label>ตั้งแต่</label><input type="date" id="cs-from" onchange="csOnRange()"></div>
+      <div><label>ถึง</label><input type="date" id="cs-to" onchange="csOnRange()"></div>
+    </div>
+    <div class="cs-quick">
+      <button onclick="csQuick(7)">7 วัน</button><button onclick="csQuick('m')">เดือนนี้</button>
+      <button onclick="csQuick('pm')">เดือนก่อน</button><button onclick="csQuick('all')">ทั้งหมด</button>
+    </div>
+  </div>
+  <div id="cs-body"><div class="cu-empty">⏳ กำลังโหลดข้อมูล…</div></div>
+  <div class="cu-bar" id="cs-bar">
+    <button style="flex:none;width:54px;background:#fff;color:var(--acc);border:1.5px solid var(--acc)" onclick="csLoad(true)" title="รีเฟรช">🔄</button>
+    <button style="flex:1;background:var(--acc);color:#fff" onclick="csCopy()">📋 คัดลอกสรุป (ส่ง LINE)</button>
+  </div>
+  <div id="cs-upd" style="font-size:11px;color:var(--muted);text-align:center"></div>
 </div>
 
 <!-- P3 · บันทึกแปลง (PL-01) -->
@@ -1583,12 +1681,14 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.74.p3+lb+cu+stk+fs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.75.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
 // CU-01: Web App แยก (gas/PlotReportApi.gs) อ่าน DATA AN ในไฟล์ Sprayer APP Now — ไม่ใช้ SCRIPT_URL เดิม
 var CU_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby1FLExXNcMNU-fgBnB2b1jl8o3fkK0wFYnJ2ZX4pIBOh_nkpFrOhpmb4YTtYKX1GE/exec';
+// CS-01: Web App แยก (gas/CornSalesApi.gs) อ่าน Sell_corn_final › Sell corn — ใส่ URL หลัง Deploy (ว่าง = หน้า CS-01 แสดงวิธีตั้งค่า)
+var CS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxmxTvoF_gVDK9j1N0CW0mzQXF5JE4sfvqD8_o3F4rS5Eo2lVKE4syKbmEcY88c1eo/exec';
 // รอบ auto-sync — ยิ่งถี่ยิ่งเสี่ยงโดน Google จำกัดการส่งผลลัพธ์ (ตอบเป็นหน้า error ของ Drive)
 // 60 วิพอสำหรับงานหน้าแปลง เพราะบันทึกเสร็จมี sync ทันทีอยู่แล้ว + sync ตอนสลับกลับมาที่แอป
 var SYNC_INTERVAL = 60000;
@@ -6508,6 +6608,273 @@ window.addEventListener('online', function(){ setTimeout(function(){ sqRetry(fal
 window.addEventListener('offline', sqRender);
 
 try{ p3UpdateBadge(); }catch(e){}
+
+// ═══════════════════════════════════════════════════════════
+// CS-01 · ขายข้าวโพด — ดูข้อมูลขายส่ง CPF (อ่านอย่างเดียว)
+// ข้อมูล: CS_SCRIPT_URL ?action=cornSales → {ok, updated, rows:[{d,n,t,o,w,mm,mc,g,x}]}
+//   d = วันตัก (DATE คอลัมน์ A) · w = น้ำหนักปลายทาง CPF · mc = %MC CPF · g = Grade CPF
+//   w/mc ว่าง = ยังไม่ได้ลงผลจาก CPF (แสดง "รอผล") · x='Return' = รถตีกลับ (ไม่นับยอด)
+// ═══════════════════════════════════════════════════════════
+var CS_CACHE_KEY='cs-cache';
+var csData=null, csSt={mode:'day', date:'', from:'', to:''}, _csLoading=false;
+function csOpen(){
+  if(!csData){ try{ var c=JSON.parse(localStorage.getItem(CS_CACHE_KEY)||'null'); if(c&&c.rows) csData=c; }catch(e){} }
+  if(csData) csInit();
+  csLoad(false);
+}
+function csLoad(fresh){
+  if(_csLoading) return;
+  if(!CS_SCRIPT_URL){ if(!csData) document.getElementById('cs-body').innerHTML='<div class="cu-empty">⚠️ ยังไม่ได้ตั้งค่า CS_SCRIPT_URL<br>(ติดตั้ง Web App จากไฟล์ gas/CornSalesApi.gs แล้วนำ URL มาใส่)</div>'; return; }
+  _csLoading=true;
+  document.getElementById('cs-upd').textContent='⏳ กำลังโหลดข้อมูลล่าสุด…';
+  var cbName=jsonpName('gcs'), s=document.createElement('script'), done=false;
+  function fin(data){
+    if(done) return; done=true; _csLoading=false; clearTimeout(timer); jsonpRetire(cbName);
+    try{ document.head.removeChild(s); }catch(e){}
+    if(data&&data.ok&&data.rows){ csData=data; csInit(); try{ localStorage.setItem(CS_CACHE_KEY,JSON.stringify(data)); }catch(e){} if(fresh) toast('✅ โหลดข้อมูลล่าสุดแล้ว'); }
+    else { csShowUpd(csData?' · ⚠️ ออฟไลน์ ใช้ข้อมูลที่บันทึกไว้':''); if(!csData) document.getElementById('cs-body').innerHTML='<div class="cu-empty">⚠️ โหลดข้อมูลไม่ได้'+(data&&data.error?' — '+cuEsc(data.error):'')+'<br>ตรวจสอบอินเทอร์เน็ตแล้วกด 🔄 รีเฟรช</div>'; }
+  }
+  var timer=setTimeout(function(){ fin(null); },JSONP_TIMEOUT);
+  window[cbName]=fin; s.onerror=function(){ fin(null); };
+  s.src=CS_SCRIPT_URL+'?action=cornSales'+(fresh?'&fresh=1':'')+'&callback='+cbName+'&t='+Date.now();
+  document.head.appendChild(s);
+}
+function csShowUpd(extra){ var u=csData&&csData.updated; document.getElementById('cs-upd').textContent=u?('ข้อมูล ณ '+cuFd(u.slice(0,10))+' '+u.slice(11,16)+(extra||'')):(extra||''); }
+/** วันที่ที่มีข้อมูล เรียงใหม่ → เก่า */
+function csDates(){ var o={}; csData.rows.forEach(function(r){ o[r.d]=1; }); return Object.keys(o).sort().reverse(); }
+function csInit(){
+  var ds=csDates(), sel=document.getElementById('cs-date');
+  sel.innerHTML=ds.map(function(d){ var n=csData.rows.filter(function(r){ return r.d===d; }).length; return '<option value="'+d+'">'+cuFd(d)+'  ('+n+' คัน)</option>'; }).join('');
+  if(ds.indexOf(csSt.date)<0) csSt.date=ds[0]||'';
+  sel.value=csSt.date;
+  if(!csSt.from||!csSt.to){ csQuick(7,true); }
+  var np=csPend().length; document.getElementById('cs-m-cpf').textContent='📷 ลงผล CPF'+(np?' ('+np+')':'');
+  csShowUpd(''); if(!(csSt.mode==='cpf'&&csF)) csRender();   // กำลังกรอกผลอยู่ → ไม่วาดทับ
+}
+function csMode(m){
+  csSt.mode=m;
+  document.getElementById('cs-m-day').classList.toggle('on',m==='day');
+  document.getElementById('cs-m-rng').classList.toggle('on',m==='rng');
+  document.getElementById('cs-m-cpf').classList.toggle('on',m==='cpf');
+  document.getElementById('cs-bar').style.display=m==='cpf'?'none':'';
+  document.getElementById('cs-pick-day').style.display=m==='day'?'':'none';
+  document.getElementById('cs-pick-rng').style.display=m==='rng'?'':'none';
+  csRender();
+}
+function csOnDate(){ csSt.date=document.getElementById('cs-date').value; csRender(); }
+/** dir=+1 ไปวันเก่ากว่า, -1 ไปวันใหม่กว่า (ตามรายการที่มีข้อมูล) */
+function csStep(dir){ var ds=csDates(), i=ds.indexOf(csSt.date)+dir; if(i<0||i>=ds.length) return; csSt.date=ds[i]; document.getElementById('cs-date').value=csSt.date; csRender(); }
+function csOnRange(){ csSt.from=document.getElementById('cs-from').value; csSt.to=document.getElementById('cs-to').value; csRender(); }
+function csIso(dt){ return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0'); }
+/** ช่วงด่วน — อิงวันล่าสุดที่มีข้อมูล (ไม่ใช่วันนี้) เพื่อให้เห็นข้อมูลเสมอ */
+function csQuick(k,silent){
+  if(!csData||!csData.rows.length) return;
+  var ds=csDates(), last=ds[0], p=last.split('-'), L=new Date(+p[0],+p[1]-1,+p[2]), f, t=last;
+  if(k==='all'){ f=ds[ds.length-1]; }
+  else if(k==='m'){ f=csIso(new Date(L.getFullYear(),L.getMonth(),1)); }
+  else if(k==='pm'){ f=csIso(new Date(L.getFullYear(),L.getMonth()-1,1)); t=csIso(new Date(L.getFullYear(),L.getMonth(),0)); }
+  else { f=csIso(new Date(L.getFullYear(),L.getMonth(),L.getDate()-(k-1))); }
+  csSt.from=f; csSt.to=t;
+  document.getElementById('cs-from').value=f; document.getElementById('cs-to').value=t;
+  if(!silent) csRender();
+}
+function csPl(r){ return '<small style="color:var(--muted);font-weight:700;display:inline-block;min-width:20px">'+(r.n||'')+'</small> <b>'+cuEsc(r.t)+'</b>'; }
+function cs2(v){ return v==null?'–':(+v).toFixed(2); }
+function csSign(v){ if(v==null) return '–'; if(Math.abs(v)<0.005) return '0.00'; return (v>0?'+':'')+(+v).toFixed(2); }
+function csAvg(a){ return a.length?a.reduce(function(s,x){ return s+x; },0)/a.length:null; }
+/** สรุปชุดแถว: คันส่งจริง (ไม่รวมตีกลับ), ตันต้นทาง/ปลายทางเฉพาะคันที่มีผล CPF แล้ว, MC เฉลี่ย, จำนวนแต่ละเกรด */
+function csSum(rows){
+  var S={n:0, ret:0, pend:0, done:0, o:0, oAll:0, w:0, mm:[], mc:[], dmc:[], g:{}};
+  rows.forEach(function(r){
+    if(r.x){ S.ret++; return; }
+    S.n++; S.oAll+=r.o||0;
+    if(r.mm!=null) S.mm.push(r.mm);
+    if(r.w==null){ S.pend++; return; }
+    S.done++; S.o+=r.o||0; S.w+=r.w;
+    if(r.mc!=null){ S.mc.push(r.mc); if(r.mm!=null) S.dmc.push(r.mc-r.mm); }
+    var g=r.g||'?'; S.g[g]=(S.g[g]||0)+1;
+  });
+  S.dw=S.done?S.w-S.o:null; S.dwp=S.done&&S.o?S.dw/S.o*100:null;
+  S.amm=csAvg(S.mm); S.amc=csAvg(S.mc); S.admc=csAvg(S.dmc);
+  return S;
+}
+function csGradeChips(S){
+  var ks=Object.keys(S.g).sort(function(a,b){ return a.localeCompare(b,'en',{numeric:true}); });
+  return '<div class="cs-grades">'+ks.map(function(g){ return '<span class="cs-g'+(g==='2'?'':' w')+'">Grade '+cuEsc(g)+' · '+S.g[g]+' คัน</span>'; }).join('')
+    +(S.pend?'<span class="cs-g p">รอผล CPF · '+S.pend+' คัน</span>':'')
+    +(S.ret?'<span class="cs-g w" style="color:var(--danger)">ตีกลับ · '+S.ret+' คัน</span>':'')+'</div>';
+}
+function csKpis(S){
+  var dwc=S.dw==null?'':(S.dw<0?'cs-bad':'cs-dn'), dmc=S.admc==null?'':(S.admc>0?'cs-up':'cs-dn');
+  return '<div class="cs-kpi">'
+    +'<div class="cs-k"><small>จำนวนรถ</small><b>'+S.n+'</b><i style="color:var(--muted)">คัน</i></div>'
+    +'<div class="cs-k"><small>ต้นทาง (ตัน)</small><b>'+cuFn(S.oAll)+'</b><i style="color:var(--muted)">MGF</i></div>'
+    +'<div class="cs-k"><small>ปลายทาง (ตัน)</small><b>'+(S.done?cuFn(S.w):'–')+'</b><i class="'+dwc+'">'+(S.dw==null?'รอผล':csSign(S.dw)+' t ('+csSign(S.dwp)+'%)')+'</i></div>'
+    +'<div class="cs-k"><small>%MC MGF เฉลี่ย</small><b>'+cs2(S.amm)+'</b></div>'
+    +'<div class="cs-k"><small>%MC CPF เฉลี่ย</small><b>'+cs2(S.amc)+'</b></div>'
+    +'<div class="cs-k"><small>ต่าง CPF−MGF</small><b class="'+dmc+'">'+csSign(S.admc)+'</b></div>'
+    +'</div>'+csGradeChips(S)
+    +(S.pend&&S.done?'<div class="cs-note">* ปลายทาง / ส่วนต่างน้ำหนัก คิดเฉพาะ '+S.done+' คันที่ลงผล CPF แล้ว</div>':'');
+}
+/** ตารางรายคัน — คอลัมน์ตาม Sheet: No. · ทะเบียน · ต้นทาง · ปลายทาง · %MC MGF · %MC CPF · ต่าง · Grade CPF */
+function csTruckTable(rows,withDate){
+  var h='<div class="cs-tw"><table class="cs-tb"><tr><th class="sd" style="min-width:104px">No. · ทะเบียน</th>'+(withDate?'<th>วันที่</th>':'')
+    +'<th>ต้นทาง<br>(ตัน)</th><th>ปลายทาง<br>(ตัน)</th><th>ต่าง<br>(ตัน)</th><th>%MC<br>MGF</th><th>%MC<br>CPF</th><th>%MC<br>CPF−MGF</th><th>Grade<br>CPF</th></tr>';
+  rows.forEach(function(r){
+    if(r.x){ h+='<tr class="cs-ret"><td class="sd">'+csPl(r)+'</td>'+(withDate?'<td>'+cuFd(r.d)+'</td>':'')+'<td>'+cs2(r.o)+'</td><td class="cs-rtag" colspan="6">ตีกลับ (Return)</td></tr>'; return; }
+    var pend=r.w==null, dw=pend?null:r.w-(r.o||0), dm=(r.mc!=null&&r.mm!=null)?r.mc-r.mm:null;
+    h+='<tr><td class="sd">'+csPl(r)+'</td>'+(withDate?'<td>'+cuFd(r.d)+'</td>':'')
+      +'<td>'+cs2(r.o)+'</td>'
+      +(pend?'<td class="cs-pend" colspan="2">รอผล CPF</td>':'<td><b>'+cs2(r.w)+'</b></td><td class="'+(dw<0?'cs-bad':'cs-dn')+'">'+csSign(dw)+'</td>')
+      +'<td>'+cs2(r.mm)+'</td>'
+      +(r.mc==null?'<td class="cs-pend">–</td><td>–</td>':'<td><b>'+cs2(r.mc)+'</b></td><td class="'+(dm>0?'cs-up':'cs-dn')+'">'+csSign(dm)+'</td>')
+      +'<td><b'+(r.g&&r.g!=='2'?' class="cs-up"':'')+'>'+(r.g?cuEsc(r.g):'–')+'</b></td></tr>';
+  });
+  return h+'</table></div>';
+}
+function csRowsOf(d){ return csData.rows.filter(function(r){ return r.d===d; }).sort(function(a,b){ return (a.n||0)-(b.n||0); }); }
+function csRowsIn(f,t){ return csData.rows.filter(function(r){ return (!f||r.d>=f)&&(!t||r.d<=t); }); }
+function csRender(){
+  var body=document.getElementById('cs-body');
+  if(!csData){ return; }
+  if(!csData.rows.length){ body.innerHTML='<div class="cu-empty">ไม่มีข้อมูลใน Sheet</div>'; return; }
+  if(csSt.mode==='cpf'){ csCpfRender(); return; }
+  var h='';
+  if(csSt.mode==='day'){
+    var ds=csDates(), i=ds.indexOf(csSt.date);
+    document.getElementById('cs-prev').disabled=i>=ds.length-1; document.getElementById('cs-next').disabled=i<=0;
+    var rows=csRowsOf(csSt.date), S=csSum(rows);
+    h+='<div class="cu-sec"><span>① สรุปวันที่ตัก '+cuFd(csSt.date)+'</span><span>ลงของ CPF วันถัดไป</span></div>'+csKpis(S);
+    h+='<div class="cu-sec"><span>② รายคัน</span><span>เลื่อนซ้าย-ขวาดูครบ</span></div>'+csTruckTable(rows,false);
+  } else {
+    var f=csSt.from, t=csSt.to;
+    if(f&&t&&f>t){ body.innerHTML='<div class="cu-empty">⚠️ วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด</div>'; return; }
+    var rows2=csRowsIn(f,t), S2=csSum(rows2);
+    if(!rows2.length){ body.innerHTML='<div class="cu-empty">ไม่มีข้อมูลในช่วงนี้</div>'; return; }
+    h+='<div class="cu-sec"><span>① สรุป '+cuFd(f)+' – '+cuFd(t)+'</span><span>'+csDatesIn(rows2).length+' วันที่มีการตัก</span></div>'+csKpis(S2);
+    h+='<div class="cu-sec"><span>② สรุปรายวัน</span><span>แตะแถวเพื่อดูรายคัน</span></div>'+csDayTable(rows2);
+  }
+  body.innerHTML=h;
+}
+function csDatesIn(rows){ var o={}; rows.forEach(function(r){ o[r.d]=1; }); return Object.keys(o).sort(); }
+function csDayTable(rows){
+  var h='<div class="cs-tw"><table class="cs-tb"><tr><th class="sd">วันที่ตัก</th><th>คัน</th><th>ต้นทาง<br>(ตัน)</th><th>ปลายทาง<br>(ตัน)</th><th>ต่าง<br>(ตัน)</th><th>%MC MGF<br>เฉลี่ย</th><th>%MC CPF<br>เฉลี่ย</th><th>ต่าง<br>MC</th><th>เกรด</th></tr>';
+  csDatesIn(rows).forEach(function(d){
+    var S=csSum(rows.filter(function(r){ return r.d===d; }));
+    var gs=Object.keys(S.g).sort().map(function(g){ return g+'×'+S.g[g]; }).join(' ');
+    h+='<tr class="tap" onclick="csGoDay(\''+d+'\')"><td class="sd" style="font-weight:800;color:var(--text)">'+cuFd(d)+'</td><td>'+S.n+(S.ret?'<small class="cs-bad"> +'+S.ret+'R</small>':'')+'</td>'
+      +'<td>'+cs2(S.oAll)+'</td><td>'+(S.done?cs2(S.w):'<span class="cs-pend">รอ</span>')+(S.pend&&S.done?'<small class="cs-pend">*</small>':'')+'</td>'
+      +'<td class="'+(S.dw<0?'cs-bad':'cs-dn')+'">'+csSign(S.dw)+'</td><td>'+cs2(S.amm)+'</td><td>'+cs2(S.amc)+'</td>'
+      +'<td class="'+(S.admc>0?'cs-up':'cs-dn')+'">'+csSign(S.admc)+'</td><td style="font-size:11.5px">'+(gs||'–')+'</td></tr>';
+  });
+  var T=csSum(rows);
+  h+='<tr class="sum"><td class="sd">รวม</td><td>'+T.n+'</td><td>'+cs2(T.oAll)+'</td><td>'+(T.done?cs2(T.w):'–')+'</td><td>'+csSign(T.dw)+'</td><td>'+cs2(T.amm)+'</td><td>'+cs2(T.amc)+'</td><td>'+csSign(T.admc)+'</td><td></td></tr>';
+  return h+'</table></div><div class="cs-note">* วันนั้นยังมีบางคันรอผล CPF — ปลายทาง/ส่วนต่างคิดเฉพาะคันที่มีผลแล้ว</div>';
+}
+function csGoDay(d){ csSt.date=d; document.getElementById('cs-date').value=d; csMode('day'); window.scrollTo(0,0); }
+/** ข้อความสรุปสำหรับวางใน LINE / รายงาน */
+function csCopy(){
+  if(!csData||!csData.rows.length){ toast('ยังไม่มีข้อมูล'); return; }
+  if(csSt.mode==='cpf'){ toast('เลือก รายวัน หรือ ช่วงวันที่ ก่อนคัดลอก'); return; }
+  var day=csSt.mode==='day', rows=day?csRowsOf(csSt.date):csRowsIn(csSt.from,csSt.to), S=csSum(rows);
+  var ks=Object.keys(S.g).sort(function(a,b){ return a.localeCompare(b,'en',{numeric:true}); });
+  var L=['🚛 สรุปขายข้าวโพด → CPF', day?('วันที่ตัก '+cuFd(csSt.date)):('ช่วง '+cuFd(csSt.from)+' – '+cuFd(csSt.to)),
+    'จำนวนรถ: '+S.n+' คัน'+(S.ret?' (ตีกลับ '+S.ret+')':''),
+    'ต้นทาง: '+cuFn(S.oAll)+' ตัน',
+    'ปลายทาง: '+(S.done?cuFn(S.w)+' ตัน (ต่าง '+csSign(S.dw)+' t / '+csSign(S.dwp)+'%)':'รอผล CPF'),
+    '%MC เฉลี่ย MGF '+cs2(S.amm)+' · CPF '+cs2(S.amc)+' (ต่าง '+csSign(S.admc)+')',
+    'เกรด: '+(ks.map(function(g){ return '#'+g+' = '+S.g[g]+' คัน'; }).join(', ')||'–')+(S.pend?' · รอผล '+S.pend+' คัน':'')];
+  if(day){ L.push(''); rows.forEach(function(r){ L.push((r.n||'')+'. '+r.t+'  '+(r.x?'ตีกลับ':(r.w==null?cs2(r.o)+' t · รอผล':cs2(r.o)+'→'+cs2(r.w)+' t · MC '+cs2(r.mc)+' · G'+(r.g||'–')))); }); }
+  var txt=L.join('\n');
+  var ok=function(){ toast('📋 คัดลอกแล้ว — วางใน LINE ได้เลย'); };
+  if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(ok,function(){ csCopyFallback(txt); ok(); }); }
+  else { csCopyFallback(txt); ok(); }
+}
+/* ---------- ลงผล CPF: แนบรูปใบ Product Received Slip + กรอกเอง ----------
+ * เขียนผ่าน POST updateCpf: เติมเฉพาะช่องว่างของรถที่รอผล · PIN ตรวจที่ server และจำไว้แค่จนปิดแอพ */
+var csF=null, _csPin='';
+var CS_GRADES=['2','2S','3','3S'];
+function csPend(){ return csData?csData.rows.filter(function(r){ return !r.x&&(r.w==null||r.mc==null); }).sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:(a.n||0)-(b.n||0); }):[]; }
+function csCpfRender(){
+  var body=document.getElementById('cs-body'), P=csPend();
+  if(csF){ csFormRender(); return; }
+  if(!P.length){ body.innerHTML='<div class="cu-empty">✅ ไม่มีรถที่รอผล CPF</div>'; return; }
+  var h='', d='';
+  P.forEach(function(r,i){
+    if(r.d!==d){ d=r.d; h+='<div class="cu-sec"><span>ตัก '+cuFd(d)+'</span><span>แตะคันที่มีใบ CPF แล้ว</span></div>'; }
+    h+='<button class="cs-pl" onclick="csPick('+i+')"><span>'+(r.n||'')+'</span><b>'+cuEsc(r.t)+'</b><span>ต้นทาง '+cs2(r.o)+' ตัน</span><i>📷 ลงผล</i></button>';
+  });
+  body.innerHTML=h;
+}
+function csPick(i){ var r=csPend()[i]; if(!r) return;
+  csF={r:r, blob:null, url:'', kg:r.w==null?'':String(Math.round(r.w*1000)), mc:r.mc==null?'':String(r.mc), g:r.g||'', doc:'', busy:false, err:''};
+  csFormRender(); window.scrollTo(0,0); }
+function csFormClose(){ if(csF&&csF.busy) return; if(csF&&csF.url) URL.revokeObjectURL(csF.url); csF=null; csCpfRender(); }
+function csFormRender(){
+  var F=csF, r=F.r;
+  document.getElementById('cs-body').innerHTML='<div class="cu-pick">'
+    +'<div style="display:flex;align-items:center;gap:8px"><button class="back" onclick="csFormClose()">← รายการ</button><div style="flex:1;text-align:right"><b style="font-size:20px">'+cuEsc(r.t)+'</b><div style="font-size:12px;color:var(--muted)">ตัก '+cuFd(r.d)+' · คันที่ '+(r.n||'-')+' · ต้นทาง '+cs2(r.o)+' ตัน</div></div></div>'
+    +(F.url?'<div class="cs-ph" id="cs-ph" onclick="this.classList.toggle(\'z\')"><img src="'+F.url+'" alt="ใบรับสินค้า CPF"></div><div class="cs-note" style="margin:0 2px 8px">แตะรูปเพื่อขยาย/ย่อ · ตรวจว่า License Plate No. ในใบคือ '+cuEsc(r.t)+'</div>':'<div style="height:10px"></div>')
+    +'<label class="cs-pb"'+(F.url?' style="background:#fff;color:var(--acc);border:1.5px solid var(--acc)"':'')+'>'+(F.url?'เปลี่ยนรูป':'📷 ถ่าย / เลือกรูปใบ CPF')+'<input type="file" accept="image/*" style="display:none" onchange="csPhoto(this)"></label>'
+    +'<div class="cs-f"><label>น้ำหนักสุทธิ Net Weight (กิโลกรัม)</label><input type="text" id="cs-kg" inputmode="decimal" placeholder="เช่น 31230" value="'+cuEsc(F.kg)+'" oninput="csIn()"></div>'
+    +'<div class="cs-f"><label>%MC — ตัวเลขบนในช่อง Moisture/Protein</label><input type="text" id="cs-mc" inputmode="decimal" placeholder="เช่น 13.81" value="'+cuEsc(F.mc)+'" oninput="csIn()"></div>'
+    +'<div class="cs-f"><label>Grade CPF — จากช่อง Description (Corn # …)</label><div class="cs-gr" id="cs-gr">'+CS_GRADES.map(function(g){ return '<button data-g="'+g+'" class="'+(F.g===g?'on':'')+'" onclick="csGrade(\''+g+'\')">'+g+'</button>'; }).join('')+'</div></div>'
+    +'<div class="cs-f"><label>Document No. (ไม่บังคับ)</label><input type="text" id="cs-doc" inputmode="numeric" placeholder="เช่น 1260013363" value="'+cuEsc(F.doc)+'" oninput="csIn()"></div>'
+    +'<div class="cs-f"><label>PIN สำหรับบันทึก</label><input type="password" id="cs-pin" autocomplete="off" value="'+cuEsc(_csPin)+'" oninput="csIn()"></div>'
+    +'<div id="cs-chk"></div><button id="cs-save" class="cs-pb" style="width:100%;border:none;font-family:inherit" onclick="csSave()">✅ บันทึกลงชีต</button></div>';
+  csCheck();
+}
+function csNumIn(s){ s=String(s||'').replace(/[,\s]/g,''); return /^\d+(\.\d+)?$/.test(s)?+s:NaN; }
+function csIn(){ if(!csF) return; csF.kg=document.getElementById('cs-kg').value; csF.mc=document.getElementById('cs-mc').value; csF.doc=document.getElementById('cs-doc').value; _csPin=document.getElementById('cs-pin').value; csF.err=''; csCheck(); }
+function csGrade(g){ if(!csF||csF.busy) return; csF.g=g; csF.err=''; document.querySelectorAll('#cs-gr button').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-g')===g); }); csCheck(); }
+function csPhoto(inp){ var f=inp.files&&inp.files[0], F=csF; inp.value=''; if(!f||!F||F.busy) return;
+  p3Resize(f).then(function(x){ if(csF!==F) return; if(F.url) URL.revokeObjectURL(F.url); F.blob=x.blob; F.url=URL.createObjectURL(x.blob); csFormRender(); }).catch(function(){ toast('⚠️ เปิดรูปนี้ไม่ได้'); }); }
+/** ตรวจค่าที่กรอก → {miss:[ยังขาด/ผิด], warn:[ผิดปกติ ต้องยืนยัน], kg, mc} */
+function csValid(){
+  var F=csF, kg=csNumIn(F.kg), mc=csNumIn(F.mc), miss=[], warn=[];
+  if(!F.blob) miss.push('รูปใบ CPF');
+  if(!(kg>=1000&&kg<=60000)) miss.push('น้ำหนัก (กิโลกรัม เช่น 31230)');
+  if(!(mc>=5&&mc<=35)) miss.push('%MC');
+  if(!F.g) miss.push('Grade');
+  if(F.doc.trim()&&!/^\d{1,20}$/.test(F.doc.trim())) miss.push('Document No. ต้องเป็นตัวเลข');
+  if(!_csPin) miss.push('PIN');
+  if(kg>=1000&&kg<=60000&&F.r.o&&Math.abs(kg/1000-F.r.o)/F.r.o>0.02) warn.push('น้ำหนักต่างจากต้นทางเกิน 2%');
+  if(mc>=5&&mc<=35&&F.r.mm!=null&&Math.abs(mc-F.r.mm)>1) warn.push('%MC ต่างจาก MGF เกิน 1');
+  return {miss:miss,warn:warn,kg:kg,mc:mc};
+}
+function csCheck(){
+  var F=csF, V=csValid(), el=document.getElementById('cs-chk'), b=document.getElementById('cs-save'), L=[];
+  if(V.kg>=1000&&V.kg<=60000) L.push('ปลายทาง <b>'+cs2(V.kg/1000)+' ตัน</b> · ต่างจากต้นทาง '+csSign(V.kg/1000-F.r.o)+' ตัน');
+  if(V.mc>=5&&V.mc<=35&&F.r.mm!=null) L.push('%MC ต่างจาก MGF '+csSign(V.mc-F.r.mm));
+  V.warn.forEach(function(w){ L.push('⚠️ '+w+' — ตรวจตัวเลขหรือทะเบียนอีกครั้ง'); });
+  if(F.err) L.push('❌ '+cuEsc(F.err)); else if(V.miss.length) L.push('ยังขาด: '+V.miss.join(', '));
+  el.className='cs-chk'+(V.warn.length||F.err?' bad':''); el.innerHTML=L.join('<br>'); el.style.display=L.length?'':'none';
+  b.disabled=F.busy||V.miss.length>0; b.style.opacity=b.disabled?.45:1; b.textContent=F.busy?'⏳ กำลังบันทึก…':'✅ บันทึกลงชีต';
+}
+function csSave(){
+  var F=csF; if(!F||F.busy) return;
+  var V=csValid(); if(V.miss.length){ csCheck(); return; }
+  if(!CS_SCRIPT_URL){ F.err='ยังไม่ได้ตั้งค่า Web App'; csCheck(); return; }
+  if(V.warn.length&&!confirm(V.warn.join('\n')+'\n\nยืนยันบันทึก '+F.r.t+' ?')) return;
+  F.busy=true; F.err=''; csCheck();
+  document.querySelectorAll('#cs-body input').forEach(function(x){ x.disabled=true; });
+  var ac=window.AbortController?new AbortController():null, tm=setTimeout(function(){ if(ac) ac.abort(); },60000);
+  p3BlobToB64(F.blob).then(function(b64){
+    return fetch(CS_SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},signal:ac?ac.signal:undefined,
+      body:JSON.stringify({action:'updateCpf',pin:_csPin,d:F.r.d,n:F.r.n,t:F.r.t,kg:V.kg,mc:V.mc,g:F.g,doc:F.doc.trim(),photo:b64})});
+  }).then(function(x){ return x.json(); }).then(function(j){
+    if(!j||!j.ok) throw {msg:j&&j.error||'บันทึกไม่สำเร็จ'};
+    F.r.w=Math.round(V.kg)/1000; F.r.mc=V.mc; F.r.g=F.g;
+    F.busy=false; toast(j.already?'✅ คันนี้บันทึกไว้แล้ว':'✅ บันทึก '+F.r.t+' ลงชีตแล้ว');
+    if(F.url) URL.revokeObjectURL(F.url); csF=null;
+    try{ localStorage.setItem(CS_CACHE_KEY,JSON.stringify(csData)); }catch(e){}
+    csInit(); csLoad(true);
+  }).catch(function(e){
+    F.busy=false; F.err=e&&e.msg?e.msg:'ไม่ได้รับคำตอบจากระบบ — กดบันทึกซ้ำได้ ระบบไม่บันทึกซ้อน';
+    if(csF===F&&csSt.mode==='cpf') csFormRender();
+  }).then(function(){ clearTimeout(tm); });
+}
+function csCopyFallback(txt){ var ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(e){} document.body.removeChild(ta); }
 </script>
 </body>
 </html>
