@@ -719,6 +719,43 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
   <button class="sbtn" style="background:var(--acc)" onclick="submitRT()">✓ រក្សាទុក (บันทึกคืนสารเข้าคลัง)</button>
 </div>
 
+<div class="fw" id="fw-aj">
+  <div class="fhdr">
+    <button class="back" onclick="hideForm()">← ត្រឡប់</button>
+    <div class="ftitle">⚖️ บาลานซ์สต๊อกบนรถ (นับของจริง)</div>
+    <span class="badge" style="background:rgba(138,90,0,.15);color:#8a5a00">AJ-01</span>
+  </div>
+  <div style="font-size:11px;color:var(--muted);line-height:1.6;margin-bottom:8px">กรอก<b>ยอดที่นับได้จริงบนรถ</b> (รวมทุกคัน) ระบบจะตั้งยอดบนรถใหม่ ณ เวลาที่นับ · <b>คลังไม่เปลี่ยน</b> · ถ้าต่างเพราะลืมคีย์ LD-01 / MX-01 / RT-01 ให้คีย์ใบนั้นแทน</div>
+  <div class="g2">
+    <div class="grp"><label>วันที่นับ</label><input type="date" id="aj-date" onchange="ajRender()"></div>
+    <div class="grp"><label>เวลาที่นับ</label><input type="time" id="aj-time" onchange="ajRender()"></div>
+  </div>
+  <div class="g2">
+    <div class="grp"><label>ผู้นับ</label><input type="text" id="aj-by" placeholder="ชื่อผู้นับ"></div>
+    <div class="grp"><label>ผู้อนุมัติ</label><input type="text" id="aj-ap" placeholder="ชื่อผู้อนุมัติ"></div>
+  </div>
+  <div class="grp"><label>สาเหตุที่ยอดต่าง</label><select id="aj-reason" onchange="ajRender()">
+    <option value="">— เลือกสาเหตุ —</option>
+    <option>หาสาเหตุไม่พบ</option>
+    <option>หก / รั่ว / เสียหาย</option>
+    <option>ตวงคลาดเคลื่อน</option>
+    <option>ผสมแล้วไม่ได้คีย์ MX-01 (ไม่ทราบแปลง/ถัง)</option>
+    <option value="LD">ลืมคีย์ LD-01 (เบิกขึ้นรถแล้วไม่ได้คีย์)</option>
+    <option>อื่น ๆ (ระบุใน Note)</option>
+  </select></div>
+  <div id="aj-ld-warn"></div>
+  <div class="grp">
+    <div class="chem-hdr"><label>สารที่นับ</label><span class="chem-count" id="aj-chem-count">0 ชนิด</span></div>
+    <div id="aj-chem-rows"></div>
+    <div style="display:flex;gap:6px">
+      <button class="abtn" style="color:var(--acc)" onclick="ajAddChem()">+ เพิ่มสาร</button>
+      <button class="abtn" style="color:var(--danger)" onclick="ajAddNegs()">+ ใส่สารที่บนรถติดลบทั้งหมด</button>
+    </div>
+  </div>
+  <div class="grp"><label>Note</label><input type="text" id="aj-note" placeholder="..."></div>
+  <button class="sbtn" id="aj-save" style="background:#8a5a00" onclick="submitAJ()">✓ บันทึกการบาลานซ์บนรถ</button>
+</div>
+
 <div class="fw" id="fw-stk">
   <div class="fhdr">
     <button class="back" onclick="hideForm()">← ត្រឡប់</button>
@@ -732,6 +769,7 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
     <button type="button" class="stk-b" id="stk-xls-btn" style="background:var(--acc)" onclick="stkExcel()">📊 Excel</button>
     <button type="button" class="stk-b" style="background:var(--teal)" onclick="stkGoReceive()">📥 รับเข้าคลัง</button>
     <button type="button" class="stk-b" style="background:var(--teal)" onclick="document.getElementById('fw-stk').classList.remove('on'); showForm('rt')">↩️ คืนสารจากรถ</button>
+    <button type="button" class="stk-b" style="background:#8a5a00" onclick="ajOpen()">⚖️ บาลานซ์บนรถ</button>
   </div>
   <input type="text" id="stk-q" placeholder="ค้นหาชื่อสาร..." oninput="stkRender()" style="margin-bottom:6px">
   <label style="font-size:12px;display:flex;align-items:center;gap:6px;margin-bottom:8px"><input type="checkbox" id="stk-all" onchange="stkRender()" style="width:auto"> แสดงสารที่ยังไม่เริ่มนับด้วย</label>
@@ -1689,7 +1727,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.78.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.79.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -1958,8 +1996,9 @@ function showForm(f) {
     if (f==='ld') { ldResetForm(); }
     if (f==='st') { stReset(); }
     if (f==='rt') { rtReset(); }
+    if (f==='aj') { ajReset(); }
   }
-  if (f==='ld' || f==='mx' || f==='st' || f==='rt') { try { stkLoad(false); } catch(e) {} }
+  if (f==='ld' || f==='mx' || f==='st' || f==='rt' || f==='aj') { try { stkLoad(f==='aj'); } catch(e) {} }
   document.getElementById('fw-'+f).classList.add('on');
 }
 function hideForm() {
@@ -3089,7 +3128,7 @@ function stkLoad(force, cb){
   cloudJSONP({action:'getStock'}, function(res){
     _stkBusy=false;
     if(res && res.ok && Array.isArray(res.rows)){
-      stkData={at:res.at, rows:res.rows, marks:res.shortMarks||0, fetched:Date.now()}; _stkAt=Date.now();
+      stkData={at:res.at, rows:res.rows, marks:res.shortMarks||0, adj:res.adj||[], fetched:Date.now()}; _stkAt=Date.now();
       try{ localStorage.setItem(STK_KEY, JSON.stringify(stkData)); }catch(e){}
     } else if(force) toast('⚠️ ดึงสต๊อกไม่สำเร็จ — แสดงข้อมูลล่าสุดในเครื่อง');
     stkRender(); renderTruckStock(); stkNegAlert(); stkLowAlert();
@@ -3101,6 +3140,7 @@ function stkLoad(force, cb){
     } }catch(e){}
     try{ if(document.getElementById('fw-st').classList.contains('on')) stRender(); }catch(e){}
     try{ if(document.getElementById('fw-rt').classList.contains('on')) rtRender(); }catch(e){}
+    try{ if(document.getElementById('fw-aj').classList.contains('on')) ajRenderSafe(); }catch(e){}
     try{ if(document.getElementById('fw-mx').classList.contains('on')) calcTotal(); }catch(e){}
     if(cb) cb();
   });
@@ -3242,12 +3282,12 @@ function stkRender(){
   rows.forEach(function(r){
     var on=stkStarted(r), neg=function(v){ return v!==null&&v!==undefined&&v<-1e-9; }, nz=function(v){ return v!==null&&v!==undefined&&Math.abs(v)>1e-9; };
     var lv=on?stkHa(r).lv:'';
-    h+='<tr class="'+(lv==='yel'||lv==='red'?lv:'')+'"><td><b>'+stkEsc(chemLabel(r.n))+'</b> '+(on?stkHaChip(r):'')+'<div style="font-size:10px;color:var(--muted)">'+(on?'นับ '+stkEsc(r.cd)+' · รับ '+stkFmt(r.recv)+' · เบิก '+stkFmt(r.ld)+' · ผสม '+stkFmt(r.mx):'ยังไม่เริ่มนับ')+'</div></td>'
+    h+='<tr class="'+(lv==='yel'||lv==='red'?lv:'')+'"><td><b>'+stkEsc(chemLabel(r.n))+'</b> '+(on?stkHaChip(r):'')+'<div style="font-size:10px;color:var(--muted)">'+(on?'นับ '+stkEsc(r.cd)+' · รับ '+stkFmt(r.recv)+' · เบิก '+stkFmt(r.ld)+' · ผสม '+stkFmt(r.mx)+(r.aj!==null&&r.aj!==undefined?' · <b style="color:#8a5a00">บาลานซ์ '+(r.aj>0?'+':'')+stkFmt(r.aj)+'</b>':''):'ยังไม่เริ่มนับ')+'</div></td>'
       +'<td class="'+(on&&neg(r.wh)?'stk-neg':'')+'">'+(on?stkFmt(r.wh)+' '+stkEsc(r.u):'—')+'</td>'
       +'<td class="'+(on&&neg(r.tr)?'stk-neg':'')+'">'+(on?stkFmt(r.tr)+' '+stkEsc(r.u):'—')+'</td>'
       +'<td><span class="'+(nz(r.dw)?'stk-neg':'')+'">'+(on&&r.dw!==null?stkFmt(r.dw):'—')+'</span> / <span class="'+(nz(r.dt)?'stk-neg':'')+'">'+(on&&r.dt!==null?stkFmt(r.dt):'—')+'</span></td></tr>';
   });
-  list.innerHTML=h+'</table>'+(rows.length?'':'<div style="text-align:center;color:var(--muted);font-size:12px;padding:14px">ไม่พบสาร</div>');
+  list.innerHTML=h+'</table>'+ajHistHtml()+(rows.length?'':'<div style="text-align:center;color:var(--muted);font-size:12px;padding:14px">ไม่พบสาร</div>');
 }
 // ---------- รายงาน PNG ----------
 var _stkPng=false;
@@ -3333,6 +3373,120 @@ function stkReport(){
   }).then(function(){ if(host&&host.parentNode) host.parentNode.removeChild(host); });
 }
 
+// ═══ AJ-01 · บาลานซ์สต๊อกบนรถจากการนับจริง ═══
+// ส่งตรงเข้า Apps Script (action=saveAJ) แล้วรอผลยืนยัน · ไม่เก็บใน records ของเครื่อง · ID เดิมส่งซ้ำได้ (server กันซ้ำ)
+var ajChems=[{n:'',c:''}], ajId='', _ajBusy=false;
+function ajOpen(){ document.getElementById('fw-stk').classList.remove('on'); showForm('aj'); }
+function ajReset(){
+  ajChems=[{n:'',c:''}]; ajId=uid('AJ');
+  document.getElementById('aj-date').value=todayISO(); document.getElementById('aj-time').value=nowHM();
+  ['aj-by','aj-ap','aj-note','aj-reason'].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=''; });
+  ajRender();
+}
+function ajAddChem(){ ajChems.push({n:'',c:''}); ajRender(); }
+function ajRemChem(i){ ajChems.splice(i,1); if(!ajChems.length) ajChems=[{n:'',c:''}]; ajRender(); }
+function ajAddNegs(){
+  if(!stkData){ toast('⏳ ยังไม่ได้โหลดข้อมูลสต๊อก'); return; }
+  var have={}; ajChems.forEach(function(c){ if(c.n) have[c.n]=1; });
+  var add=stkData.rows.filter(function(r){ return stkStarted(r) && r.tr<-1e-9 && !have[r.n]; });
+  if(!add.length){ toast('✅ ไม่มีสารที่บนรถติดลบ'); return; }
+  ajChems=ajChems.filter(function(c){ return c.n; }).concat(add.map(function(r){ return {n:r.n,c:''}; }));
+  ajRender();
+}
+function ajRenderSafe(){
+  var ae=document.activeElement, box=document.getElementById('aj-chem-rows');
+  if(ae && box && box.contains(ae) && !ae.readOnly) ae.addEventListener('blur', function(){ setTimeout(function(){ if(!box.contains(document.activeElement)) ajRender(); },300); }, {once:true});
+  else ajRender();
+}
+function ajRender(){
+  var el=document.getElementById('aj-chem-rows'); if(!el) return;
+  var html='';
+  ajChems.forEach(function(c,i){
+    var u=(CHEMS.find(function(x){return x.n===c.n;})||{u:''}).u, sr=c.n?stkRow(c.n):null, on=stkStarted(sr);
+    var cnt=parseFloat(c.c), has=c.c!==''&&!isNaN(cnt), diff=on&&has?cnt-sr.tr:null;
+    html+='<div class="cr"><div style="display:flex;justify-content:space-between;margin-bottom:4px">'
+      +'<span style="font-size:10px;color:var(--muted)">สาร #'+(i+1)+'</span>'
+      +(ajChems.length>1?'<button class="rm" onclick="ajRemChem('+i+')">✕</button>':'')+'</div>';
+    html+='<div onclick="openChem('+i+',\'aj\')" style="cursor:pointer"><input type="text" value="'+stkEsc(chemLabel(c.n))+'" placeholder="เลือกสาร..." readonly style="cursor:pointer;margin-bottom:4px;color:'+(c.n?'var(--text)':'var(--faint)')+'"></div>';
+    html+='<div class="g2"><div><label>นับได้จริง'+(u?' ('+u+')':'')+'</label><input type="number" min="0" step=".001" inputmode="decimal" placeholder="0" value="'+stkEsc(c.c)+'" oninput="ajChems['+i+'].c=this.value" onchange="ajChems['+i+'].c=this.value;ajRender()"></div>';
+    html+='<div><label>บนรถตามระบบตอนนี้</label><input type="text" value="'+(on?stkFmt(sr.tr)+' '+u:'—')+'" readonly style="color:'+(on&&sr.tr<-1e-9?'var(--danger)':'var(--muted)')+'"></div></div>';
+    if(c.n && !on) html+='<div style="font-size:11px;color:var(--danger);margin-top:4px">⚠️ สารนี้ยังไม่เริ่มนับในแท็บ STOCK — บาลานซ์ไม่ได้</div>';
+    else if(diff!==null) html+='<div style="font-size:12px;margin-top:4px;font-weight:700;color:'+(Math.abs(diff)<1e-9?'var(--acc)':(diff>0?'#8a5a00':'var(--danger)'))+'">ยอดต่าง '+(diff>0?'+':'')+stkFmt(diff)+' '+u+(Math.abs(diff)<1e-9?' · ตรงกับระบบ':(diff>0?' · ของจริงมากกว่าระบบ':' · ของจริงน้อยกว่าระบบ'))+'</div>';
+    html+='</div>';
+  });
+  html+='<div style="font-size:10px;color:var(--muted);margin-top:2px;line-height:1.5">ยอดต่างคิดจากยอดระบบตอนนี้ · ถ้าเวลาที่นับเป็นอดีตหรือมีใบที่คีย์ทีหลัง ระบบจะคิดยอดต่าง ณ เวลาที่นับให้ใหม่เอง</div>';
+  el.innerHTML=html;
+  var cnt=document.getElementById('aj-chem-count'); if(cnt) cnt.textContent=ajChems.filter(function(c){return c.n;}).length+' ชนิด';
+  var ld=(document.getElementById('aj-reason')||{}).value==='LD', w=document.getElementById('aj-ld-warn');
+  if(w) w.innerHTML=ld?'<div class="card" style="font-size:12px;line-height:1.6;border-color:var(--danger);margin-bottom:10px">ลืมคีย์ LD-01 → <b>ให้คีย์ LD-01 แทนการบาลานซ์</b> เพราะของออกจากคลังจริง ยอดคลังต้องลดด้วย<br><button type="button" class="stk-b" style="background:var(--acc);margin-top:6px;width:100%" onclick="hideForm();showForm(\'ld\')">🚚 ไปคีย์ LD-01</button></div>':'';
+  var b=document.getElementById('aj-save'); if(b){ b.disabled=ld||_ajBusy; b.style.opacity=(ld||_ajBusy)?'.5':'1'; b.textContent=_ajBusy?'⏳ กำลังบันทึก…':'✓ บันทึกการบาลานซ์บนรถ'; }
+}
+function submitAJ(){
+  if(_ajBusy) return;
+  var reason=document.getElementById('aj-reason').value, by=document.getElementById('aj-by').value.trim();
+  if(reason==='LD'){ toast('❌ ลืมคีย์ LD-01 ให้คีย์ LD-01 แทน'); return; }
+  var list=[], bad=[], seen={};
+  ajChems.forEach(function(c){
+    if(!c.n) return;
+    var x=parseFloat(c.c), sr=stkRow(c.n);
+    if(c.c===''||isNaN(x)||x<0){ bad.push(chemLabel(c.n)+' (ยังไม่ใส่ยอดนับ)'); return; }
+    if(!stkStarted(sr)){ bad.push(chemLabel(c.n)+' (ยังไม่เริ่มนับใน STOCK)'); return; }
+    if(seen[c.n]){ bad.push(chemLabel(c.n)+' (ซ้ำ)'); return; }
+    seen[c.n]=1; list.push({n:c.n, cnt:x, sys:sr.tr, u:sr.u});
+  });
+  if(bad.length){ toast('❌ '+bad[0]); return; }
+  if(!list.length){ toast('❌ เลือกสารและใส่ยอดนับอย่างน้อย 1 ชนิด'); return; }
+  if(!by){ toast('❌ ใส่ชื่อผู้นับ'); document.getElementById('aj-by').focus(); return; }
+  if(!reason){ toast('❌ เลือกสาเหตุที่ยอดต่าง'); document.getElementById('aj-reason').focus(); return; }
+  if(!navigator.onLine || !USE_CLOUD){ toast('📵 ต้องต่อเน็ตเพื่อบาลานซ์ (ข้อมูลในฟอร์มยังอยู่)'); return; }
+  var date=document.getElementById('aj-date').value||todayISO(), time=document.getElementById('aj-time').value||nowHM();
+  if(date+' '+time > todayISO()+' '+nowHM()){ toast('❌ เวลาที่นับต้องไม่เกินเวลาปัจจุบัน'); return; }
+  var pin=window.prompt('Admin PIN (บาลานซ์สต๊อก):',''); if(pin===null) return;
+  if(pin!==ADMIN_PIN){ toast('❌ Wrong PIN'); return; }
+  var msg='ยืนยันบาลานซ์บนรถ ณ '+date+' '+time+'\n\n'+list.map(function(x){ var d=x.cnt-x.sys; return chemLabel(x.n)+': ระบบ '+stkFmt(x.sys)+' → นับ '+stkFmt(x.cnt)+' '+x.u+' (ปรับ '+(d>0?'+':'')+stkFmt(d)+')'; }).join('\n')+'\n\nคลังไม่เปลี่ยน · ลบใบนี้ได้ภายหลังในหน้าสต๊อก';
+  if(!window.confirm(msg)) return;
+  var rec={id:ajId||uid('AJ'), date:date, time:time, by:by, ap:document.getElementById('aj-ap').value.trim(), reason:reason,
+    note:document.getElementById('aj-note').value.trim(), createdAt:new Date().toISOString(), chemicals:list.map(function(x){ return {n:x.n,cnt:x.cnt}; })};
+  ajId=rec.id; _ajBusy=true; ajRender();
+  cloudJSONP({action:'saveAJ', rec:rec}, function(res){
+    _ajBusy=false;
+    if(res && res.ok){
+      var st=res.stock;
+      if(st && st.ok && Array.isArray(st.rows)){ stkData={at:st.at, rows:st.rows, marks:st.shortMarks||0, adj:st.adj||[], fetched:Date.now()}; _stkAt=Date.now(); try{ localStorage.setItem(STK_KEY, JSON.stringify(stkData)); }catch(e){} }
+      toast('✅ AJ-01 บันทึกแล้ว ('+rec.id+')');
+      hideForm(); stkOpen();
+      return;
+    }
+    ajRender();
+    toast(res&&res.error?'❌ '+res.error:'⚠️ ไม่ได้รับคำตอบจาก Google — กดบันทึกอีกครั้งได้ (ไม่บันทึกซ้ำ)');
+  });
+}
+function ajHistHtml(){
+  var a=(stkData&&stkData.adj)||[]; if(!a.length) return '';
+  var by={}, ids=[];
+  a.forEach(function(x){ if(!by[x.id]){ by[x.id]=[]; ids.push(x.id); } by[x.id].push(x); });
+  var h='<div class="card" style="margin-top:10px;padding:10px 12px"><div style="font-size:12px;font-weight:800;margin-bottom:4px">⚖️ ประวัติบาลานซ์บนรถ (AJ-01)</div>';
+  ids.slice(0,30).forEach(function(id){
+    var g=by[id], f=g[0];
+    h+='<div style="border-top:1px dotted var(--bdr);padding:5px 0;font-size:11px"><div style="display:flex;justify-content:space-between;gap:6px"><span><b>'+stkEsc(f.at)+'</b> · '+stkEsc(f.reason||'-')+' · นับ '+stkEsc(f.by||'-')+(f.ap?' · อนุมัติ '+stkEsc(f.ap):'')+'</span>'
+      +'<button type="button" class="rm" title="ลบใบนี้" onclick="ajDelete(\''+stkEsc(id)+'\')">🗑</button></div>';
+    g.forEach(function(x){ h+='<div>'+stkEsc(chemLabel(x.n))+': ระบบ '+stkFmt(x.sys)+' → นับ '+stkFmt(x.cnt)+' '+stkEsc(x.u)+' <b class="'+(x.diff<-1e-9?'stk-neg':'')+'">('+(x.diff>0?'+':'')+stkFmt(x.diff)+')</b></div>'; });
+    if(f.note) h+='<div style="color:var(--muted)">'+stkEsc(f.note)+'</div>';
+    h+='</div>';
+  });
+  return h+'<div style="font-size:10px;color:var(--muted);margin-top:4px">ยอดปรับคำนวณใหม่ทุกครั้ง · ถ้าคีย์ใบที่ลืม (เวลาก่อนนับ) ทีหลัง ยอดปรับจะลดลงเอง · ลบใบ = ยอดบนรถกลับเป็นเหมือนไม่เคยบาลานซ์</div></div>';
+}
+function ajDelete(id){
+  var pin=window.prompt('Admin PIN (ลบใบบาลานซ์ '+id+'):',''); if(pin===null) return;
+  if(pin!==ADMIN_PIN){ toast('❌ Wrong PIN'); return; }
+  if(!window.confirm('ลบใบ '+id+' ทุกสารในใบ?\nยอดบนรถจะกลับเป็นเหมือนไม่เคยบาลานซ์')) return;
+  if(!navigator.onLine){ toast('📵 ต้องต่อเน็ต'); return; }
+  cloudJSONP({action:'delete',sheet:'AJ-01',id:id}, function(res){
+    if(res && res.ok){ toast('🗑 ลบ '+id+' แล้ว'); stkLoad(true); }
+    else toast('❌ ลบไม่สำเร็จ'+(res&&res.error?': '+res.error:''));
+  });
+}
+
 // คงเหลือบนรถ: ใช้ยอดจากระบบ STOCK เท่านั้น (ยังไม่มีข้อมูล = ไม่แสดง)
 function renderTruckStock(){
   var el=document.getElementById('truck-stock'); if(!el) return;
@@ -3405,6 +3559,7 @@ function buildChemList(q){
   if(curChemForm==='ld'){ if(ldChems[curChemIdx]) cur=ldChems[curChemIdx].n; }
   else if(curChemForm==='st'){ if(stChems[curChemIdx]) cur=stChems[curChemIdx].n; }
   else if(curChemForm==='rt'){ if(rtChems[curChemIdx]) cur=rtChems[curChemIdx].n; }
+  else if(curChemForm==='aj'){ if(ajChems[curChemIdx]) cur=ajChems[curChemIdx].n; }
   else if(mxTanks[curTankIdx]&&mxTanks[curTankIdx].chems[curChemIdx]) cur=mxTanks[curTankIdx].chems[curChemIdx].n;
   var list=q?CHEMS.filter(function(c){return c.n.toLowerCase().indexOf(q)>=0||c.t.toLowerCase().indexOf(q)>=0;}):CHEMS;
   var html=list.map(function(c){
@@ -3418,6 +3573,10 @@ function selectChem(name){
   if(curChemForm==='st'){
     if(stChems[curChemIdx]) stChems[curChemIdx].n=name;
     stRender(); closeChem(); return;
+  }
+  if(curChemForm==='aj'){
+    if(ajChems[curChemIdx]) ajChems[curChemIdx].n=name;
+    ajRender(); closeChem(); return;
   }
   if(curChemForm==='rt'){
     if(rtChems[curChemIdx]) rtChems[curChemIdx].n=name;
