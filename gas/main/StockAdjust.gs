@@ -105,3 +105,13 @@ function ajSave_(p) {
   var st = null; try { st = stockForApp_(); } catch (e) { }
   return { ok: true, id: id, dup: dup, stock: st };
 }
+
+// ═══ เลขเวอร์ชันสต๊อก (2026-12-22, GAS v73) — BACKUP ═══
+// แก้ในโค้ดเดิม: ทุกจุด "if (STK_SHEETS[sheetName]) {" (append/update/delete) และ appendMany เรียก stkBump_() ก่อน stockRecalc_
+//  - stockOnEdit: if (n === STK_SHEET || STK_SHEETS[n]) stkBump_();   (แก้ตรงใน Sheet → แอปเห็น)
+//  - ajSave_: stkBump_() เมื่อเพิ่มแถวใหม่
+//  - doGet: if (action === 'stockVer') return jsonpOk(cb, { ok: true, ver: stkVer_() });
+//  - stockForApp_: อ่าน ver = stkVer_() ก่อนคำนวณ แล้วคืน ver ไปด้วย
+// แอปถาม stockVer ทุก 1 นาที (และทันทีที่กลับมาที่แอป) ถ้าเลขไม่ตรงกับที่มีจึงดึง getStock ใหม่
+function stkBump_() { try { PropertiesService.getScriptProperties().setProperty('STK_VER', String(Date.now())); } catch (e) { } }
+function stkVer_() { try { return PropertiesService.getScriptProperties().getProperty('STK_VER') || '0'; } catch (e) { return '0'; } }

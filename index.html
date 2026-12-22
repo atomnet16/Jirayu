@@ -1727,7 +1727,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.79.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.80.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -3119,32 +3119,51 @@ function stkFmt(v){ if(v===null||v===undefined||v==='') return '—'; var n=Math
 function stkRow(n){ if(!stkData) return null; for(var i=0;i<stkData.rows.length;i++) if(stkData.rows[i].n===n) return stkData.rows[i]; return null; }
 function stkStarted(r){ return !!(r && r.cd && r.wh!==null && r.wh!==undefined && r.wh!==''); }
 function stkHasData(){ return !!(stkData && stkData.rows.some(stkStarted)); }
-function stkLoad(force, cb){
+function stkLoad(force, cb, quiet){
   if(_stkBusy){ if(cb) cb(); return; }
   if(!force && Date.now()-_stkAt<180000){ if(cb) cb(); return; }
   if(!navigator.onLine || !USE_CLOUD){ stkRender(); if(cb) cb(); return; }
   _stkBusy=true;
-  var info=document.getElementById('stk-info'); if(info && force) info.textContent='⏳ กำลังดึงข้อมูลสต๊อกจาก Google Sheet…';
+  var info=document.getElementById('stk-info'); if(info && force && !quiet) info.textContent='⏳ กำลังดึงข้อมูลสต๊อกจาก Google Sheet…';
   cloudJSONP({action:'getStock'}, function(res){
     _stkBusy=false;
     if(res && res.ok && Array.isArray(res.rows)){
-      stkData={at:res.at, rows:res.rows, marks:res.shortMarks||0, adj:res.adj||[], fetched:Date.now()}; _stkAt=Date.now();
+      stkData={at:res.at, rows:res.rows, marks:res.shortMarks||0, adj:res.adj||[], ver:res.ver||'', fetched:Date.now()}; _stkAt=Date.now();
       try{ localStorage.setItem(STK_KEY, JSON.stringify(stkData)); }catch(e){}
-    } else if(force) toast('⚠️ ดึงสต๊อกไม่สำเร็จ — แสดงข้อมูลล่าสุดในเครื่อง');
+    } else if(force && !quiet) toast('⚠️ ดึงสต๊อกไม่สำเร็จ — แสดงข้อมูลล่าสุดในเครื่อง');
     stkRender(); renderTruckStock(); stkNegAlert(); stkLowAlert();
-    try{ if(document.getElementById('fw-ld').classList.contains('on')){
-      // กำลังพิมพ์อยู่ → รอให้ออกจากช่องก่อน ไม่ให้คีย์บอร์ดมือถือปิดกลางคัน
-      var ae=document.activeElement, box=document.getElementById('ld-chem-rows');
-      if(ae && box.contains(ae) && !ae.readOnly) ae.addEventListener('blur', function(){ setTimeout(function(){ if(!box.contains(document.activeElement)) renderLDChems(); },300); }, {once:true});
-      else renderLDChems();
-    } }catch(e){}
-    try{ if(document.getElementById('fw-st').classList.contains('on')) stRender(); }catch(e){}
-    try{ if(document.getElementById('fw-rt').classList.contains('on')) rtRender(); }catch(e){}
-    try{ if(document.getElementById('fw-aj').classList.contains('on')) ajRenderSafe(); }catch(e){}
+    stkFormRefresh('fw-ld','ld-chem-rows',renderLDChems);
+    stkFormRefresh('fw-st','st-chem-rows',stRender);
+    stkFormRefresh('fw-rt','rt-chem-rows',rtRender);
+    stkFormRefresh('fw-aj','aj-chem-rows',ajRender);
     try{ if(document.getElementById('fw-mx').classList.contains('on')) calcTotal(); }catch(e){}
     if(cb) cb();
   });
 }
+// วาดฟอร์มใหม่ด้วยยอดล่าสุด · ถ้ากำลังพิมพ์ในฟอร์มนั้นอยู่ รอให้ออกจากช่องก่อน (คีย์บอร์ดมือถือไม่ปิดกลางคัน)
+function stkFormRefresh(fw, boxId, fn){
+  try{
+    if(!document.getElementById(fw).classList.contains('on')) return;
+    var ae=document.activeElement, box=document.getElementById(boxId);
+    if(ae && box && box.contains(ae) && !ae.readOnly) ae.addEventListener('blur', function(){ setTimeout(function(){ if(!box.contains(document.activeElement)) fn(); },300); }, {once:true});
+    else fn();
+  }catch(e){}
+}
+// ═══ อัปเดตยอดสต๊อกอัตโนมัติเมื่อมีการแก้ข้อมูล (ในแอปเครื่องอื่น หรือแก้ตรงใน Google Sheet) ═══
+// ถามเลขเวอร์ชัน (action=stockVer เบามาก) ทุก 1 นาทีตอนเปิดแอปอยู่ + ทันทีที่กลับมาที่แอป · เลขเปลี่ยน → ดึงยอดใหม่
+var STK_VER_MS=60000, _stkVerBusy=false, _stkVerAt=0;
+function stkVerCheck(){
+  if(_stkVerBusy || _stkBusy || document.visibilityState==='hidden' || !navigator.onLine || !USE_CLOUD) return;
+  if(Date.now()-_stkVerAt<15000) return;
+  _stkVerBusy=true; _stkVerAt=Date.now();
+  cloudJSONP({action:'stockVer'}, function(res){
+    _stkVerBusy=false;
+    if(!res || !res.ok || !res.ver) return;   // server เก่ายังไม่มีเลขเวอร์ชัน → ใช้รอบดึงปกติ
+    if(!stkData || String(stkData.ver||'')!==String(res.ver)) stkLoad(true, null, true);
+  });
+}
+setInterval(stkVerCheck, STK_VER_MS);
+document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible') setTimeout(stkVerCheck, 1500); });
 function stkOpen(){ showForm('stk'); stkRender(); stkLoad(true); }
 function stkGoReceive(){ document.getElementById('fw-stk').classList.remove('on'); showForm('st'); }
 // ---------- เตือนสารใกล้หมด: ยอดรวม (คลัง + บนรถ) ÷ อัตราใช้ต่อ Ha ----------
@@ -3393,11 +3412,6 @@ function ajAddNegs(){
   ajChems=ajChems.filter(function(c){ return c.n; }).concat(add.map(function(r){ return {n:r.n,c:''}; }));
   ajRender();
 }
-function ajRenderSafe(){
-  var ae=document.activeElement, box=document.getElementById('aj-chem-rows');
-  if(ae && box && box.contains(ae) && !ae.readOnly) ae.addEventListener('blur', function(){ setTimeout(function(){ if(!box.contains(document.activeElement)) ajRender(); },300); }, {once:true});
-  else ajRender();
-}
 function ajRender(){
   var el=document.getElementById('aj-chem-rows'); if(!el) return;
   var html='';
@@ -3452,7 +3466,7 @@ function submitAJ(){
     _ajBusy=false;
     if(res && res.ok){
       var st=res.stock;
-      if(st && st.ok && Array.isArray(st.rows)){ stkData={at:st.at, rows:st.rows, marks:st.shortMarks||0, adj:st.adj||[], fetched:Date.now()}; _stkAt=Date.now(); try{ localStorage.setItem(STK_KEY, JSON.stringify(stkData)); }catch(e){} }
+      if(st && st.ok && Array.isArray(st.rows)){ stkData={at:st.at, rows:st.rows, marks:st.shortMarks||0, adj:st.adj||[], ver:st.ver||'', fetched:Date.now()}; _stkAt=Date.now(); try{ localStorage.setItem(STK_KEY, JSON.stringify(stkData)); }catch(e){} }
       toast('✅ AJ-01 บันทึกแล้ว ('+rec.id+')');
       hideForm(); stkOpen();
       return;
