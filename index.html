@@ -1727,7 +1727,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.80.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.81.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -3275,9 +3275,9 @@ function stkHomeHtml(){
   if(neg.length) h+=stkNegHtml(false);
   h+=stkLowHtml(false);
   if(dif.length) h+='<div style="font-size:12px;color:var(--warn);margin-bottom:4px">มีผลต่างจากการนับ '+dif.length+' ชนิด</div>';
-  h+='<div style="font-size:11px;color:var(--muted);margin:4px 0 2px">🚚 บนรถตอนนี้</div>';
+  h+='<div style="font-size:11px;color:var(--muted);margin:4px 0 2px">🚚 บนรถตอนนี้'+(onTruck.length?' ('+onTruck.length+' ชนิด)':'')+'</div>';
   if(!onTruck.length) h+='<div style="font-size:12px;color:var(--muted)">— ไม่มีสารบนรถ —</div>';
-  onTruck.slice(0,8).forEach(function(r){
+  onTruck.forEach(function(r){   // แสดงครบทุกสารที่มีบนรถ (เรียงมากไปน้อย ติดลบอยู่ท้าย)
     h+='<div style="display:flex;justify-content:space-between;font-size:12px;padding:2px 0;border-bottom:1px dotted var(--bdr)"><span>'+stkEsc(chemLabel(r.n))+'</span><span class="'+(r.tr<-1e-9?'stk-neg':'')+'" style="font-weight:800">'+stkFmt(r.tr)+' '+stkEsc(r.u)+'</span></div>';
   });
   return h+'</div>';
