@@ -235,6 +235,24 @@ function csFolder_() {
   return n;
 }
 
+/** โฟลเดอร์ย่อยรายวัน ชื่อ = วันตัก เช่น 2026-12-21 (สร้างให้เองครั้งแรกของวัน) */
+function csDayFolder_(d) {
+  var root = csFolder_(), it = root.getFoldersByName(d);
+  while (it.hasNext()) { var f = it.next(); if (!f.isTrashed()) return f; }
+  return root.createFolder(d);
+}
+
+/** รันเองเมื่อต้องการ: ย้ายรูปที่ยังอยู่รวมในโฟลเดอร์หลักเข้าโฟลเดอร์วันตามชื่อไฟล์ (ลิงก์เดิมใช้ได้ ไม่ลบอะไร) */
+function csSortPhotos() {
+  var it = csFolder_().getFiles(), list = [], moved = 0, left = 0;
+  while (it.hasNext()) list.push(it.next());
+  list.forEach(function (f) {
+    var m = f.getName().match(/^(\d{4}-\d\d-\d\d)_/);
+    if (m) { f.moveTo(csDayFolder_(m[1])); moved++; } else left++;
+  });
+  Logger.log('ย้าย %s รูป · ไม่ย้าย %s ไฟล์ (ชื่อไม่มีวันที่)', moved, left);
+}
+
 function csUpdateCpf_(p) {
   var kg = Number(p.kg), mc = Number(p.mc), g = String(p.g || '').trim().toUpperCase();
   if (!(kg >= 1000 && kg <= 60000)) throw new Error('น้ำหนักต้องเป็นกิโลกรัม 1,000–60,000');
@@ -288,7 +306,7 @@ function csUpdateCpf_(p) {
     if (!todo.length && !(edit && canEdit && (photo || newDoc))) return { ok: true, already: true, row: row };   // ส่งซ้ำ (เน็ตหลุดหลังบันทึกแล้ว) = ไม่ทำอะไร
 
     var name = p.d + '_' + String(p.t).replace(/[^\w\-]+/g, '-') + (doc ? '_' + doc : '') + '.jpg';
-    var url = photo ? csFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(photo), 'image/jpeg', name)).getUrl() : last.url;   // รูปเดิมไม่ลบ
+    var url = photo ? csDayFolder_(p.d).createFile(Utilities.newBlob(Utilities.base64Decode(photo), 'image/jpeg', name)).getUrl() : last.url;   // รูปเดิมไม่ลบ
     todo.forEach(function (it) { sh.getRange(row, it.c + 1).setValue(it.v); });
     var lg = ss.getSheetByName('CPF_LOG');
     if (!lg) { lg = ss.insertSheet('CPF_LOG', ss.getSheets().length); lg.appendRow(CS_LOG_H); lg.setFrozenRows(1); }
