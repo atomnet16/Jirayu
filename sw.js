@@ -1,4 +1,5 @@
-const CACHE = 'chemcontrol-v129';
+const CACHE = 'chemcontrol-v130';
+const OCR_CACHE = 'chemcontrol-ocr-v1';   // ตัวอ่านใบ CPF (ocr/) เก็บแยก ไม่ต้องโหลดใหม่ทุกเวอร์ชัน
 const STATIC = [
   '/Jirayu/',
   '/Jirayu/index.html',
@@ -19,7 +20,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k !== CACHE && k !== OCR_CACHE).map(k => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -60,6 +61,15 @@ self.addEventListener('fetch', e => {
         caches.match(e.request).then(hit => hit || caches.match('/Jirayu/index.html'))
       )
     );
+    return;
+  }
+
+  // ocr/ — cache-first ใน cache แยก เก็บเฉพาะที่โหลดสำเร็จ
+  if (url.origin === self.location.origin && url.pathname.startsWith('/Jirayu/ocr/')) {
+    e.respondWith(caches.open(OCR_CACHE).then(c => c.match(e.request.url).then(hit => hit || fetch(e.request).then(res => {
+      if (res.ok) { const clone = res.clone(); e.waitUntil(c.put(e.request.url, clone).catch(() => {})); }
+      return res;
+    }))));
     return;
   }
 

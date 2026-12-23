@@ -401,6 +401,9 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
 .cs-gr button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .cs-f{margin-top:10px}.cs-f input{width:100%;box-sizing:border-box;font-size:18px;font-weight:800}
 .cs-chk{margin:10px 0;padding:10px;border-radius:10px;background:rgba(26,107,54,.08);font-size:13.5px;line-height:1.6}.cs-chk.bad{background:rgba(217,48,37,.1);color:var(--danger);font-weight:700}
+.cs-scan{margin:10px 0 0;padding:10px;border-radius:10px;background:rgba(26,107,54,.08);font-size:13.5px;font-weight:700;line-height:1.5}.cs-scan small{font-weight:400;color:var(--muted)}.cs-scan.w{background:rgba(181,83,10,.12);color:var(--orange)}
+.cs-spin{display:inline-block;width:13px;height:13px;border:2px solid var(--acc);border-right-color:transparent;border-radius:50%;margin-right:7px;vertical-align:-2px;animation:csspin .8s linear infinite}@keyframes csspin{to{transform:rotate(360deg)}}
+.cs-h{font-size:12px;font-weight:700;color:var(--acc);text-transform:none;letter-spacing:0}.cs-h.w{color:var(--orange)}.cs-h button{border:1px solid var(--orange);background:#fff;color:var(--orange);border-radius:7px;padding:5px 9px;font:inherit;cursor:pointer}
 .cs-note{font-size:11px;color:var(--muted);margin:6px 2px 0;line-height:1.5}
 </style>
 </head>
@@ -1727,7 +1730,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.81.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.82.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -6934,6 +6937,136 @@ function csCopy(){
  * เขียนผ่าน POST updateCpf: เติมช่องว่างของรถที่รอผล หรือแก้ค่าเดิม (edit:true) ของคันที่เคยลงผ่านแอพ (r.e) · PIN ตรวจที่ server และจำไว้แค่จนปิดแอพ */
 var csF=null, _csPin='';
 var CS_GRADES=['2','2S','3','3S'];
+/* ---------- สแกนใบ CPF: อ่านตัวเลขจากรูปในมือถือเอง (Tesseract ใน ocr/ — ฟรี ไม่ส่งรูปออกไปไหน) ----------
+ * ผลสแกนแค่เติมช่องที่ยังว่าง ผู้ใช้ต้องตรวจและกดบันทึกเอง · สแกนไม่สำเร็จก็กรอกเองได้เหมือนเดิม */
+var CS_OCR_DIR='ocr/', CS_OCR_MAX_MS=150000, _csOcrLib=null;
+function csOcrLib(){
+  if(window.Tesseract) return Promise.resolve();
+  if(!_csOcrLib) _csOcrLib=new Promise(function(res,rej){ var s=document.createElement('script'); s.src=CS_OCR_DIR+'tesseract.min.js'; s.onload=function(){ window.Tesseract?res():rej(new Error('lib')); }; s.onerror=function(){ s.remove(); rej(new Error('lib')); }; document.head.appendChild(s); }).catch(function(e){ _csOcrLib=null; throw e; });
+  return _csOcrLib;
+}
+/** กรอบกระดาษ = กลุ่มจุดสว่างต่อเนื่องที่ใหญ่สุดในรูปย่อ → [x0,y0,x1,y1] (0–1) หรือทั้งรูปถ้าหาไม่ชัด */
+function csPaperBox(g,w,h){
+  var hist=new Array(256).fill(0), n=w*h, i, sum=0; for(i=0;i<n;i++){ hist[g[i]]++; sum+=g[i]; }
+  var wb=0,sb=0,best=-1,th=128; for(i=0;i<256;i++){ wb+=hist[i]; if(!wb||wb===n) continue; sb+=i*hist[i]; var d=sb/wb-(sum-sb)/(n-wb), v=wb*(n-wb)*d*d; if(v>best){ best=v; th=i; } }
+  var seen=new Uint8Array(n), top=null;
+  for(i=0;i<n;i++){ if(seen[i]||g[i]<=th) continue;
+    var q=[i],c=0,x0=w,y0=h,x1=0,y1=0; seen[i]=1;
+    while(q.length){ var p=q.pop(), x=p%w, y=(p-x)/w; c++; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y;
+      [x>0?p-1:-1,x<w-1?p+1:-1,p-w,p+w<n?p+w:-1].forEach(function(k){ if(k>=0&&!seen[k]&&g[k]>th){ seen[k]=1; q.push(k); } }); }
+    if(!top||c>top.c) top={c:c,b:[x0/w,y0/h,(x1+1)/w,(y1+1)/h]};
+  }
+  if(!top||top.c<n*0.12) return [0,0,1,1];
+  var b=top.b, m=0.015; return [Math.max(0,b[0]-m),Math.max(0,b[1]-m),Math.min(1,b[2]+m),Math.min(1,b[3]+m)];
+}
+/** รูป → canvas ขาวดำ ตัดเหลือกระดาษ ขยายให้ตัวหนังสือใหญ่พอ และลบเงา */
+function csOcrPrep(file){
+  return new Promise(function(res,rej){
+    var url=URL.createObjectURL(file), img=new Image();
+    img.onerror=function(){ URL.revokeObjectURL(url); rej(new Error('decode')); };
+    img.onload=function(){ try{
+      var W=img.naturalWidth,H=img.naturalHeight, mk=function(w,h){ var c=document.createElement('canvas'); c.width=w; c.height=h; return c; };
+      var gray=function(d){ var g=new Uint8ClampedArray(d.length/4); for(var i=0;i<g.length;i++) g[i]=d[i*4]*0.3+d[i*4+1]*0.59+d[i*4+2]*0.11; return g; };
+      var k=240/Math.max(W,H), a=mk(Math.max(1,Math.round(W*k)),Math.max(1,Math.round(H*k))), ax=a.getContext('2d'); ax.drawImage(img,0,0,a.width,a.height);
+      var b=csPaperBox(gray(ax.getImageData(0,0,a.width,a.height).data),a.width,a.height);
+      var sx=b[0]*W, sy=b[1]*H, sw=(b[2]-b[0])*W, sh=(b[3]-b[1])*H, s=CS_OCR_SIDE/Math.max(sw,sh), w=Math.round(sw*s), h=Math.round(sh*s), side=w>h*1.1;   // ใบ CPF เป็นแนวตั้ง — ถ้ากระดาษนอน ให้หมุน 90°
+      if(side){ var t0=w; w=h; h=t0; }
+      var c=mk(w,h), cx=c.getContext('2d',{willReadFrequently:true}); cx.imageSmoothingQuality='high';
+      if(side){ cx.translate(w,0); cx.rotate(Math.PI/2); cx.drawImage(img,sx,sy,sw,sh,0,0,h,w); cx.setTransform(1,0,0,1,0,0); } else cx.drawImage(img,sx,sy,sw,sh,0,0,w,h);
+      URL.revokeObjectURL(url);
+      var D=cx.getImageData(0,0,w,h), g=gray(D.data);
+      // ความสว่างของกระดาษแต่ละจุด: ค่าสว่างสุดในช่อง 16px แล้วเกลี่ยกับช่องข้างเคียง
+      var B=16, bw=Math.ceil(w/B), bh=Math.ceil(h/B), M=new Float32Array(bw*bh), x,y,i;
+      for(y=0;y<h;y++) for(x=0;x<w;x++){ i=((y/B)|0)*bw+((x/B)|0); if(g[y*w+x]>M[i]) M[i]=g[y*w+x]; }
+      var pass=function(S,max){ var T=new Float32Array(S.length); for(var yy=0;yy<bh;yy++) for(var xx=0;xx<bw;xx++){ var m=0,t=0,c2=0; for(var dy=-2;dy<=2;dy++) for(var dx=-2;dx<=2;dx++){ var yq=yy+dy,xq=xx+dx; if(yq<0||xq<0||yq>=bh||xq>=bw) continue; var v=S[yq*bw+xq]; if(v>m)m=v; t+=v; c2++; } T[yy*bw+xx]=max?m:t/c2; } return T; };
+      M=pass(pass(M,true),false);
+      for(y=0;y<h;y++){ var fy=Math.min(bh-1,Math.max(0,(y+0.5)/B-0.5)), y0=fy|0, y1=Math.min(bh-1,y0+1), ty=fy-y0;
+        for(x=0;x<w;x++){ var fx=Math.min(bw-1,Math.max(0,(x+0.5)/B-0.5)), x0=fx|0, x1=Math.min(bw-1,x0+1), tx=fx-x0;
+          var bg=(M[y0*bw+x0]*(1-tx)+M[y0*bw+x1]*tx)*(1-ty)+(M[y1*bw+x0]*(1-tx)+M[y1*bw+x1]*tx)*ty;
+          i=(y*w+x)*4; D.data[i]=D.data[i+1]=D.data[i+2]=(g[y*w+x]/Math.max(bg,1)*255-90)*1.7; } }
+      cx.putImageData(D,0,0); res(c);
+    }catch(e){ URL.revokeObjectURL(url); rej(e); } };
+    img.src=url;
+  });
+}
+var CS_OCR_SIDE=2800;
+function csFlip(c){ var o=document.createElement('canvas'); o.width=c.width; o.height=c.height; var x=o.getContext('2d'); x.translate(o.width,o.height); x.rotate(Math.PI); x.drawImage(c,0,0); c.width=c.height=0; return o; }
+/** ข้อความจากหลายรอบ → {kg,mc,g,doc,plates,sure} · ค่าที่เห็นขัดกันเท่า ๆ กัน = ไม่เติม (null) */
+function csOcrParse(texts,row){
+  var K={},M={},G={},D={},P={}, add=function(o,k,n){ o[k]=(o[k]||0)+(n||1); };
+  texts.forEach(function(t){ var m,re;
+    re=/(^|[^\d.,])([1-5]\d)[,.](\d{3})[.,]00(?!\d)/g; while((m=re.exec(t))) add(K,m[2]+m[3]);
+    re=/(^|[^\d.,=])(1[0-9]\.\d\d)(?!\d)/g; while((m=re.exec(t))) add(M,m[2]);
+    re=/Moisture\s*(1\d\.\d\d)00/g; while((m=re.exec(t))) add(M,m[1],2);
+    re=/(^|\D)(1\d\d00\d{5})(?!\d)/g; while((m=re.exec(t))) if(m[2].charAt(5)!=='3') add(D,m[2]);   // 1+ปี 2 หลัก+00… · 1xx003xxxx คือ Weight Slip No.
+    re=/C[o0][rm]n?\s*#\s*([23])\s*(S?)(?![A-Za-z0-9])/g; while((m=re.exec(t))) add(G,m[1]+m[2]);
+    re=/51121100000([15])(?!\d)/g; while((m=re.exec(t))) add(G,m[1]==='1'?'2':'2S');
+    re=/(^|[^A-Za-z0-9])([1-9][A-Z]|[A-Z]{2,3})\s*-\s*(\d{4})(?!\d)/g; while((m=re.exec(t))) add(P,m[2]+'-'+m[3]);
+  });
+  var top=function(o){ var a=Object.keys(o).sort(function(x,y){ return o[y]-o[x]; }); return !a.length||(a.length>1&&o[a[0]]===o[a[1]])?null:{v:a[0],n:o[a[0]]}; };
+  // ตัดค่าที่เป็นไปไม่ได้เมื่อเทียบกับต้นทาง (น้ำหนัก ±5% · %MC ±3 จาก MGF)
+  Object.keys(K).forEach(function(k){ if(row&&row.o&&Math.abs(k/1000-row.o)/row.o>0.05) delete K[k]; });
+  Object.keys(M).forEach(function(k){ if(+k<11||+k>17||(row&&row.mm!=null&&Math.abs(k-row.mm)>3)) delete M[k]; });
+  var k=top(K),m=top(M),g=Object.keys(G).length>1?null:top(G),d=top(D);
+  return {kg:k&&k.v,mc:m&&m.v,g:g&&g.v,doc:d&&d.v,plates:Object.keys(P),
+    sure:{kg:!!k&&k.n>1,mc:!!m&&m.n>1,g:!!g&&g.n>1,doc:!!d&&d.n>1}};
+}
+/** อ่านรูป: รอบ 1–2 เสมอ (ค่าที่เห็นตรงกันสองครั้ง = มั่นใจ · รอบ 2 ไม่หมุนรูปให้ตรง เพื่อให้อ่านต่างกัน) รอบ 3 เฉพาะเมื่อยังขาดหรือยังไม่มั่นใจ */
+function csOcrRead(file,row,onStep,job){
+  var dir=new URL(CS_OCR_DIR,location.href).href, cv, texts=[], R=null;
+  var stop=function(){ if(job.w){ var w=job.w; job.w=null; w.terminate(); } }, live=function(){ if(job.off) throw new Error('cancel'); };
+  var run=function(psm,n){ live(); onStep('read',n); return job.w.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'250'}).then(function(){ live(); return job.w.recognize(cv,{rotateAuto:n!==2}); }).then(function(r){ live(); texts.push(r.data.text); R=csOcrParse(texts,row); }); };
+  onStep('load',0);
+  return Promise.all([csOcrLib(),csOcrPrep(file)]).then(function(a){ live(); cv=a[1];
+    return Tesseract.createWorker('eng',1,{workerPath:dir+'worker.min.js',corePath:dir.replace(/\/$/,''),langPath:dir.replace(/\/$/,''),workerBlobURL:false,cacheMethod:'none',errorHandler:function(){}});
+  }).then(function(w){ job.w=w; if(job.off){ stop(); live(); }
+    // รอบแรกอ่านไม่ได้เลย = อาจถ่ายกลับหัว ให้กลับรูปแล้วอ่านใหม่
+    return run('6',1).then(function(){ if(!R.kg&&!R.doc&&!R.g){ cv=csFlip(cv); texts=[]; return run('6',1); } }).then(function(){ return run('11',2); }).then(function(){ var s=R.sure; if(!(s.kg&&s.mc&&s.g&&R.doc)) return run('4',3); });
+  }).then(function(){ stop(); if(cv) cv.width=cv.height=0; return R; },function(e){ stop(); if(cv) cv.width=cv.height=0; throw e; });
+}
+function csScanStop(F){ if(F&&F.scan){ var j=F.scan.job; j.off=true; clearTimeout(F.scan.tm); if(j.w){ var w=j.w; j.w=null; w.terminate(); } if(F.scan.st==='run') F.scan=null; } }
+function csScan(file){
+  var F=csF; if(!F) return; csScanStop(F);
+  var S=F.scan={st:'run',step:'load',n:0,res:null,job:{w:null,off:false}};
+  var end=function(st,res){ if(F.scan!==S||S.st!=='run') return; clearTimeout(S.tm); S.st=st; S.res=res; S.job.off=true; if(S.job.w){ var w=S.job.w; S.job.w=null; w.terminate(); } if(csF===F&&!F.busy){ if(res) csScanFill(); csScanShow(); csCheck(); } };
+  S.tm=setTimeout(function(){ end('err'); },CS_OCR_MAX_MS);
+  csOcrRead(file,F.r,function(p,n){ S.step=p; S.n=n; if(csF===F&&F.scan===S) csScanShow(); },S.job).then(function(R){ end(R.kg||R.mc||R.g||R.doc?'done':'err',R); },function(){ end('err'); });
+  csScanShow();
+}
+/** Document No. ไม่เติมเอง (ทดสอบแล้วผิดหนึ่งหลักได้แม้อ่านตรงกันสองรอบ และไม่มีค่าอื่นให้เทียบ) แค่เสนอให้กดใช้
+ * เติมเฉพาะค่าที่อ่านตรงกันอย่างน้อยสองครั้ง ลงช่องที่ว่างและไม่ได้กำลังพิมพ์อยู่ — ค่าอื่นแค่เสนอให้กดใช้ */
+function csScanFill(){
+  var F=csF, R=F.scan.res, put=function(k,id){ var e=document.getElementById(id); if(!R[k]||!R.sure[k]||!e||F[k].trim()||document.activeElement===e) return; F[k]=R[k]; e.value=R[k]; };
+  put('kg','cs-kg'); put('mc','cs-mc');
+  if(R.g&&R.sure.g&&!F.g) csGrade(R.g);
+}
+function csScanUse(k){ var F=csF; if(!F||F.busy||!F.scan||!F.scan.res||!F.scan.res[k]) return; var v=F.scan.res[k];
+  if(k==='g') csGrade(v); else { document.getElementById('cs-'+k).value=v; csIn(); } }
+/** ใครคือรถในใบ: '' = อ่านทะเบียนไม่ได้, ok = ตรง, อื่น ๆ = ทะเบียนที่อ่านได้ */
+function csScanPlate(){
+  var F=csF, R=F.scan&&F.scan.res, dg=function(s){ return String(s).replace(/\D/g,'').slice(-4); };
+  if(!R||!R.plates.length) return '';
+  return R.plates.some(function(p){ return dg(p)===dg(F.r.t); })?'ok':R.plates[0];
+}
+function csScanShow(){
+  var F=csF, el=document.getElementById('cs-scan'); if(!F||!el) return;
+  var S=F.scan, h='', cls='cs-scan';
+  if(S&&S.st==='run') h='<span class="cs-spin"></span>'+(S.step==='load'?'กำลังเตรียมตัวอ่าน… (ครั้งแรกของเครื่องนี้โหลดประมาณ 5 MB)':'กำลังอ่านใบ CPF… รอบ '+S.n)+'<br><small>กรอกเองไปพร้อมกันได้ ไม่ต้องรอ</small>';
+  else if(S&&S.st==='err'){ cls+=' w'; h=S.n?'อ่านรูปนี้ไม่ออก — กรอกเอง หรือถ่ายใหม่ให้สว่าง ชัด และกระดาษเต็มจอ':'โหลดตัวอ่านไม่ได้ (เน็ตอาจหลุด) — กรอกเองได้ตามปกติ หรือเลือกรูปใหม่เมื่อมีเน็ต'; }
+  else if(S&&S.st==='done'){ var P=csScanPlate();
+    h=P==='ok'?'✅ ทะเบียนในใบตรงกับ '+cuEsc(F.r.t):P?'⚠️ ทะเบียนในใบอ่านได้ '+cuEsc(P)+' แต่เลือกรถ '+cuEsc(F.r.t)+' — ดูในรูปก่อนบันทึก':'อ่านทะเบียนไม่ออก — ดูในรูปว่าเป็น '+cuEsc(F.r.t);
+    if(P!=='ok') cls+=' w'; h+='<br><small>ตรวจทุกช่องกับรูปก่อนบันทึก</small>'; }
+  el.className=cls; el.innerHTML=h; el.style.display=h?'':'none';
+  ['kg','mc','g','doc'].forEach(function(k){ csHint(k); });
+}
+function csHint(k){
+  var F=csF, el=document.getElementById('cs-h-'+k); if(!el) return; var S=F.scan, t='', c='cs-h';
+  if(S&&S.st==='done'){ var v=S.res[k], cur=k==='g'?F.g:F[k].trim(), same=v&&(k==='kg'||k==='mc'?csNumIn(cur)===+v:cur===v);
+    if(!v){ if(!cur){ t='✍️ อ่านไม่ออก กรอกเอง'; c+=' w'; } }
+    else if(same) t='📷 ตรงกับที่อ่านจากรูป';
+    else { t=(k==='doc'?'เทียบกับรูปก่อน: ':S.res.sure[k]?'ในรูปอ่านได้ ':'ไม่ชัด อาจเป็น ')+cuEsc(v)+' <button type="button" onclick="csScanUse(\''+k+'\')">ใช้ค่านี้</button>'; c+=' w'; } }
+  el.className=c; el.innerHTML=t;
+}
 function csPend(){ return csData?csData.rows.filter(function(r){ return !r.x&&(r.w==null||r.mc==null); }).sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:(a.n||0)-(b.n||0); }):[]; }
 /** คันที่ลงผลผ่านแอพแล้ว (แก้ไขได้) ใหม่ → เก่า */
 function csDone(){ return csData?csData.rows.filter(function(r){ return r.e&&!r.x&&r.w!=null&&r.mc!=null; }).sort(function(a,b){ return a.d>b.d?-1:a.d<b.d?1:(a.n||0)-(b.n||0); }).slice(0,60):[]; }
@@ -6952,7 +7085,7 @@ function csCpfRender(){
 function csPick(i,done){ var r=(done?csDone():csPend())[i]; if(!r) return;
   csF={r:r, old:{w:r.w,mc:r.mc,g:r.g||''}, rid:'', blob:null, url:'', kg:r.w==null?'':String(Math.round(r.w*1000)), mc:r.mc==null?'':String(r.mc), g:r.g||'', doc:'', busy:false, err:''};
   csFormRender(); window.scrollTo(0,0); }
-function csFormClose(){ if(csF&&csF.busy) return; if(csF&&csF.url) URL.revokeObjectURL(csF.url); csF=null; csCpfRender(); }
+function csFormClose(){ if(csF&&csF.busy) return; csScanStop(csF); if(csF&&csF.url) URL.revokeObjectURL(csF.url); csF=null; csCpfRender(); }
 function csFormRender(){
   var F=csF, r=F.r;
   document.getElementById('cs-body').innerHTML='<div class="cu-pick">'
@@ -6960,19 +7093,20 @@ function csFormRender(){
     +(F.url?'<div class="cs-ph" id="cs-ph" onclick="this.classList.toggle(\'z\')"><img src="'+F.url+'" alt="ใบรับสินค้า CPF"></div><div class="cs-note" style="margin:0 2px 8px">แตะรูปเพื่อขยาย/ย่อ · ตรวจว่า License Plate No. ในใบคือ '+cuEsc(r.t)+'</div>':'<div style="height:10px"></div>')
     +(r.e&&!F.url?'<div class="cs-note" style="margin:0 2px 8px">มีรูปใบเดิมอยู่แล้ว · เลือกรูปใหม่เฉพาะเมื่อรูปเดิมผิด</div>':'')
     +'<label class="cs-pb"'+(F.url||r.e?' style="background:#fff;color:var(--acc);border:1.5px solid var(--acc)"':'')+'>'+(F.url||r.e?'เปลี่ยนรูป':'📷 ถ่าย / เลือกรูปใบ CPF')+'<input type="file" accept="image/*" style="display:none" onchange="csPhoto(this)"></label>'
-    +'<div class="cs-f"><label>น้ำหนักสุทธิ Net Weight (กิโลกรัม)</label><input type="text" id="cs-kg" inputmode="decimal" placeholder="เช่น 31230" value="'+cuEsc(F.kg)+'" oninput="csIn()"></div>'
-    +'<div class="cs-f"><label>%MC — ตัวเลขบนในช่อง Moisture/Protein</label><input type="text" id="cs-mc" inputmode="decimal" placeholder="เช่น 13.81" value="'+cuEsc(F.mc)+'" oninput="csIn()"></div>'
-    +'<div class="cs-f"><label>Grade CPF — จากช่อง Description (Corn # …)</label><div class="cs-gr" id="cs-gr">'+CS_GRADES.map(function(g){ return '<button data-g="'+g+'" class="'+(F.g===g?'on':'')+'" onclick="csGrade(\''+g+'\')">'+g+'</button>'; }).join('')+'</div></div>'
-    +'<div class="cs-f"><label>Document No. (ไม่บังคับ'+(r.e?' · เว้นว่าง = ใช้เลขเดิม':'')+')</label><input type="text" id="cs-doc" inputmode="numeric" placeholder="เช่น 1260013363" value="'+cuEsc(F.doc)+'" oninput="csIn()"></div>'
+    +'<div id="cs-scan" style="display:none"></div>'
+    +'<div class="cs-f"><label>น้ำหนักสุทธิ Net Weight (กิโลกรัม) <span id="cs-h-kg"></span></label><input type="text" id="cs-kg" inputmode="decimal" placeholder="เช่น 31230" value="'+cuEsc(F.kg)+'" oninput="csIn()"></div>'
+    +'<div class="cs-f"><label>%MC — ตัวเลขบนในช่อง Moisture/Protein <span id="cs-h-mc"></span></label><input type="text" id="cs-mc" inputmode="decimal" placeholder="เช่น 13.81" value="'+cuEsc(F.mc)+'" oninput="csIn()"></div>'
+    +'<div class="cs-f"><label>Grade CPF — จากช่อง Description (Corn # …) <span id="cs-h-g"></span></label><div class="cs-gr" id="cs-gr">'+CS_GRADES.map(function(g){ return '<button data-g="'+g+'" class="'+(F.g===g?'on':'')+'" onclick="csGrade(\''+g+'\')">'+g+'</button>'; }).join('')+'</div></div>'
+    +'<div class="cs-f"><label>Document No. (ไม่บังคับ'+(r.e?' · เว้นว่าง = ใช้เลขเดิม':'')+') <span id="cs-h-doc"></span></label><input type="text" id="cs-doc" inputmode="numeric" placeholder="เช่น 1260013363" value="'+cuEsc(F.doc)+'" oninput="csIn()"></div>'
     +'<div class="cs-f"><label>PIN สำหรับบันทึก</label><input type="password" id="cs-pin" autocomplete="off" value="'+cuEsc(_csPin)+'" oninput="csIn()"></div>'
     +'<div id="cs-chk"></div><button id="cs-save" class="cs-pb" style="width:100%;border:none;font-family:inherit" onclick="csSave()">✅ บันทึกลงชีต</button></div>';
-  csCheck();
+  csScanShow(); csCheck();
 }
 function csNumIn(s){ s=String(s||'').replace(/[,\s]/g,''); return /^\d+(\.\d+)?$/.test(s)?+s:NaN; }
-function csIn(){ if(!csF) return; csF.kg=document.getElementById('cs-kg').value; csF.mc=document.getElementById('cs-mc').value; csF.doc=document.getElementById('cs-doc').value; _csPin=document.getElementById('cs-pin').value; csF.err=''; csF.rid=''; csCheck(); }
-function csGrade(g){ if(!csF||csF.busy) return; csF.g=g; csF.err=''; csF.rid=''; document.querySelectorAll('#cs-gr button').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-g')===g); }); csCheck(); }
+function csIn(){ if(!csF) return; csF.kg=document.getElementById('cs-kg').value; csF.mc=document.getElementById('cs-mc').value; csF.doc=document.getElementById('cs-doc').value; _csPin=document.getElementById('cs-pin').value; csF.err=''; csF.rid=''; csScanShow(); csCheck(); }
+function csGrade(g){ if(!csF||csF.busy) return; csF.g=g; csF.err=''; csF.rid=''; document.querySelectorAll('#cs-gr button').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-g')===g); }); csScanShow(); csCheck(); }
 function csPhoto(inp){ var f=inp.files&&inp.files[0], F=csF; inp.value=''; if(!f||!F||F.busy) return;
-  p3Resize(f).then(function(x){ if(csF!==F) return; if(F.url) URL.revokeObjectURL(F.url); F.blob=x.blob; F.rid=''; F.err=''; F.url=URL.createObjectURL(x.blob); csFormRender(); }).catch(function(){ toast('⚠️ เปิดรูปนี้ไม่ได้'); }); }
+  p3Resize(f).then(function(x){ if(csF!==F) return; if(F.url) URL.revokeObjectURL(F.url); F.blob=x.blob; F.rid=''; F.err=''; F.url=URL.createObjectURL(x.blob); csFormRender(); csScan(f); }).catch(function(){ toast('⚠️ เปิดรูปนี้ไม่ได้'); }); }
 /** ตรวจค่าที่กรอก → {miss:[ยังขาด/ผิด], warn:[ผิดปกติ ต้องยืนยัน], kg, mc} */
 function csValid(){
   var F=csF, kg=csNumIn(F.kg), mc=csNumIn(F.mc), miss=[], warn=[];
@@ -7009,6 +7143,7 @@ function csSave(){
   var ask=V.chg.map(function(c){ return 'แก้ '+c; }).concat(V.warn), edit=!!F.r.e||V.chg.length>0;
   if(!F.rid) F.rid=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
   if(ask.length&&!confirm(ask.join('\n')+'\n\nยืนยันบันทึก '+F.r.t+' ?')) return;
+  csScanStop(F); csScanShow();
   F.busy=true; F.err=''; csCheck();
   document.querySelectorAll('#cs-body input').forEach(function(x){ x.disabled=true; });
   var ac=window.AbortController?new AbortController():null, tm=setTimeout(function(){ if(ac) ac.abort(); },60000);
