@@ -3,7 +3,7 @@
  *  CS-01 API — ขายข้าวโพด (สำหรับแอพ Chem Control)
  *  อ่านข้อมูลจาก: Sell_corn_final › Sell corn
  *  เขียนได้เฉพาะ updateCpf: เติมน้ำหนักปลายทาง / %MC (CPF) / Grade CPF ในช่องที่ยังว่าง (ต้องมี PIN)
- *  หรือแก้ค่าเดิมเมื่อส่ง edit:true — เฉพาะคันที่เคยลงผ่านแอพ หรือคันที่ผลยังไม่ครบ (เก็บค่าเดิมใน CPF_LOG)
+ *  หรือแก้ค่าเดิมเมื่อส่ง edit:true — ทุกคันที่มีผลแล้ว รวมที่คีย์ในชีตเอง (เก็บค่าเดิมใน CPF_LOG)
  * ------------------------------------------------------------
  *  ติดตั้ง (ครั้งเดียว) — เป็นโปรเจกต์ Apps Script แยก ไม่แตะสคริปต์เดิม
  *   1. ไปที่ https://script.google.com > New project ตั้งชื่อ "CS-01 Corn Sales API"
@@ -29,7 +29,7 @@
 var CS = {
   SPREADSHEET_ID: '15QC-F7oiRqFbSeJetGL17K4nXrvDSd7W00EMxf8f570',   // Sell_corn_final
   SHEET: 'Sell corn',
-  CACHE_SEC: 300,            // แคช 5 นาที
+  CACHE_SEC: 60,              // แคช 1 นาที — ค่าที่แก้ในชีตขึ้นในแอพเร็ว
   CHUNK: 90000               // CacheService จำกัด 100KB ต่อ key
 };
 
@@ -174,7 +174,8 @@ function csBuild_() {
       g: g === '-' ? '' : g
     };
     if (/return/i.test(desc)) row.x = 'Return';
-    if (log[csLogKey_(d, row.n, t)]) row.e = 1;
+    var lg = log[csLogKey_(d, row.n, t)];
+    if (lg && lg.url) row.e = 1;           // มีรูปใบ CPF ในระบบแล้ว
     rows.push(row);
   }
   return {
@@ -281,14 +282,14 @@ function csUpdateCpf_(p) {
     if (hit.length !== 1) throw new Error(hit.length ? 'พบหลายแถวที่ตรงกัน ให้แก้ในชีต' : 'ไม่พบรถคันนี้ในชีต กดรีเฟรชแล้วลองใหม่');
     var row = hit[0] + 1, cur = T.vals[hit[0]];
     var last = csLog_(ss, tz)[csLogKey_(p.d, C.n >= 0 ? csNum_(cur[C.n]) : null, cur[C.t])];
-    if (!photo && !(edit && last && last.url)) throw new Error('ไม่มีรูปใบ CPF');
     var items = [
       { k: 'w', c: C.w, v: Math.round(kg) / 1000, name: 'น้ำหนักปลายทาง' },
       { k: 'mc', c: C.mc, v: Math.round(mc * 100) / 100, name: '%MC CPF' },
       { k: 'g', c: C.g, v: /S$/.test(g) ? g : Number(g), name: 'Grade CPF' }
     ], todo = [], was = [];
     var isBlank = function (it) { var o = cur[it.c]; return o === '' || o == null || o === '-' || (it.c !== C.g && Number(o) === 0); };
-    var canEdit = edit && (!!last || items.some(isBlank));   // ไม่ให้แก้ข้อมูลเก่าที่คีย์ในชีตเองและครบแล้ว
+    // ลงผลใหม่ต้องมีรูป · แก้คันที่ผลครบแล้ว (รวมที่คีย์ในชีตเอง) ไม่บังคับรูป
+    if (!photo && !(edit && ((last && last.url) || !items.some(isBlank)))) throw new Error('ไม่มีรูปใบ CPF');
     items.forEach(function (it) {
       var old = cur[it.c], blank = isBlank(it);
       if (blank) { todo.push(it); return; }
@@ -296,23 +297,22 @@ function csUpdateCpf_(p) {
       var same = it.c === C.g ? String(old).trim().toUpperCase() === g : Math.abs(csNum_(old) - it.v) < 0.0005;
       if (same) return;
       if (!edit) throw new Error('ช่อง ' + it.name + ' มีค่า ' + old + ' อยู่แล้ว ไม่เขียนทับ — กดรีเฟรชแล้วใช้ปุ่มแก้ไข');
-      if (!canEdit) throw new Error('คันนี้ไม่ได้ลงผลผ่านแอพ ให้แก้ในชีต');
       var seen = old0[it.k], okSeen = it.c === C.g ? String(seen == null ? '' : seen).trim().toUpperCase() === String(old).trim().toUpperCase() : seen != null && Math.abs(Number(seen) - csNum_(old)) < 0.0005;
       if (!okSeen) throw new Error('ช่อง ' + it.name + ' ในชีตเปลี่ยนเป็น ' + old + ' แล้ว กดรีเฟรชแล้วลองใหม่');
       todo.push(it);
     });
     todo.forEach(function (it) { if (sh.getRange(row, it.c + 1).getFormula()) throw new Error('ช่อง ' + it.name + ' เป็นสูตร ไม่เขียนทับ'); });
     var newDoc = edit && doc && (!last || doc !== last.doc);
-    if (!todo.length && !(edit && canEdit && (photo || newDoc))) return { ok: true, already: true, row: row };   // ส่งซ้ำ (เน็ตหลุดหลังบันทึกแล้ว) = ไม่ทำอะไร
+    if (!todo.length && !(edit && (photo || newDoc))) return { ok: true, already: true, row: row };   // ส่งซ้ำ (เน็ตหลุดหลังบันทึกแล้ว) = ไม่ทำอะไร
 
     var name = p.d + '_' + String(p.t).replace(/[^\w\-]+/g, '-') + (doc ? '_' + doc : '') + '.jpg';
-    var url = photo ? csDayFolder_(p.d).createFile(Utilities.newBlob(Utilities.base64Decode(photo), 'image/jpeg', name)).getUrl() : last.url;   // รูปเดิมไม่ลบ
+    var url = photo ? csDayFolder_(p.d).createFile(Utilities.newBlob(Utilities.base64Decode(photo), 'image/jpeg', name)).getUrl() : (last ? last.url : '');   // รูปเดิมไม่ลบ
     todo.forEach(function (it) { sh.getRange(row, it.c + 1).setValue(it.v); });
     var lg = ss.getSheetByName('CPF_LOG');
     if (!lg) { lg = ss.insertSheet('CPF_LOG', ss.getSheets().length); lg.appendRow(CS_LOG_H); lg.setFrozenRows(1); }
     else if (lg.getLastColumn() < CS_LOG_H.length) lg.getRange(1, 1, 1, CS_LOG_H.length).setValues([CS_LOG_H]);
     lg.appendRow([Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm'), p.d, p.n == null ? '' : Number(p.n), "'" + String(cur[C.t]).trim(), Math.round(kg), mc, g, doc || (last ? last.doc : ''), url,
-      edit ? 'แก้ไข' + (photo ? ' + รูปใหม่' : '') : 'ลงผล', was.join(' · ')]);
+      edit ? 'แก้ไข' + (last ? '' : ' (เดิมคีย์ในชีต)') + (photo ? ' + รูปใหม่' : '') : 'ลงผล', was.join(' · ')]);
     SpreadsheetApp.flush();
     cache.remove('cs_n');
     if (rid) cache.put('cs_r_' + rid, '1', 21600);
