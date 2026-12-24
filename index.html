@@ -1733,7 +1733,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.83.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.84.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -7006,6 +7006,7 @@ function csOcrParse(texts,row){
     re=/C[o0][rm]n?\s*#\s*([23])\s*(S?)(?![A-Za-z0-9])/g; while((m=re.exec(t))) add(G,m[1]+m[2]);
     re=/51121100000([15])(?!\d)/g; while((m=re.exec(t))) add(G,m[1]==='1'?'2':'2S');
     re=/(^|[^A-Za-z0-9])([0-9]?[A-Z]{1,3}|[0-9][A-Z0-9][A-Z])\s*-\s*(\d{4})(?!\d)/g; while((m=re.exec(t))) add(P,m[2]+'-'+m[3]);
+    re=/(^|[^A-Za-z0-9.,\/-])([1-9])([84])\s?-\s?(\d{4})(?![\d-])/g; while((m=re.exec(t))) add(P,m[2]+(m[3]==='8'?'B':'A')+'-'+m[4]);   // 3B อ่านเป็น 38 · 3A อ่านเป็น 34
     re=/(^|\D)(0[1-9]|[12]\d|3[01])[\/17l|]?\s?(0[1-9]|1[0-2])[\/17l|]?\s?(20[2-9]\d)(?!\d)/g; while((m=re.exec(t))) add(Y,m[4]+'-'+m[3]+'-'+m[2]);   // เครื่องหมาย / มักถูกอ่านเป็น 1 หรือ 7
   });
   var seen=[K,M,G,D,P,Y].filter(function(o){ return Object.keys(o).length; }).length;   // เจอข้อมูลกี่ชนิด
@@ -7135,7 +7136,7 @@ function csBHtml(){
     if(x.st==='saved'){ t='✅ '+cuEsc(r?r.t:''); s='บันทึกแล้ว'; }
     else if(x.st==='wait'){ t='ใบที่ '+(i+1); s='รอคิว'; }
     else if(x.st==='run'){ t='ใบที่ '+(i+1); s='<span class="cs-spin"></span>กำลังอ่าน…'; }
-    else { t=r?cuEsc(r.t):'เลือกรถ'; c=r&&!x.dup?'':' w';
+    else { t=r?cuEsc(r.t):x.dup?'ตรวจใบซ้ำ':'👉 แตะเพื่อเลือกรถ'; c=r&&!x.dup?'':' w';
       s=x.dup?'⚠️ '+cuEsc(x.dup):x.st==='err'?(x.msg==='img'?'เปิดรูปนี้ไม่ได้':x.msg==='net'?'โหลดตัวอ่านไม่ได้ — กรอกเองได้':'อ่านไม่ออก — กรอกเอง'):(R.kg?cs2(R.kg/1000)+' ตัน':'น้ำหนัก ?')+' · MC '+(R.mc||'?')+' · #'+cuEsc(R.g||'?')+(r?' · ตัก '+cuFd(r.d):''); }
     h+='<div class="cs-bi'+c+'"><button class="cs-bo" '+(/wait|run|saved/.test(x.st)||x.msg==='img'?'disabled':'onclick="csBOpen('+x.id+')"')+'>'+(x.url?'<img src="'+x.url+'" alt="">':'<i></i>')+'<span><b>'+t+'</b><small>'+s+'</small></span></button>'+(x.st==='saved'||x.st==='run'?'':'<button class="cs-bx" aria-label="เอาใบนี้ออก" onclick="csBDrop('+x.id+')">✕</button>')+'</div>';
   });
