@@ -1,4 +1,4 @@
-const CACHE = 'chemcontrol-v133';
+const CACHE = 'chemcontrol-v134';
 const OCR_CACHE = 'chemcontrol-ocr-v1';   // ตัวอ่านใบ CPF (ocr/) เก็บแยก ไม่ต้องโหลดใหม่ทุกเวอร์ชัน
 const STATIC = [
   '/Jirayu/',
