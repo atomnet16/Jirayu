@@ -251,3 +251,14 @@ function stockInstallHourly() {
   ScriptApp.newTrigger('stockHourly').timeBased().everyHours(1).create();
   Logger.log('ตั้งให้ตรวจใหม่ทุก 1 ชั่วโมงแล้ว');
 }
+
+// ═══ stkSheet_: จัดรูปแบบเฉพาะแถวของสารใหม่ (2026-12-26, GAS v74) — BACKUP ═══
+// เดิม: เมื่อ MX-01 มีสารใหม่ stkSheet_ ตั้ง '0.###' ทั้งคอลัมน์ C–N ก่อน แล้วตั้ง '@' กลับที่ E
+//   วันที่นับ (ข้อความ '2026-12-15 15:00') ของสารเดิมจึงกลายเป็น '46371.625' → stkDT_ อ่านไม่ได้ → ยอดทุกสารว่าง
+// ใน stkSheet_ ส่วน if (add.length) { ... } ใช้โค้ดนี้แทนทั้งบล็อก:
+//   var r0 = sh.getLastRow() + 1;
+//   if (sh.getMaxRows() < r0 + add.length - 1) sh.insertRowsAfter(sh.getMaxRows(), r0 + add.length - 1 - sh.getMaxRows());
+//   sh.getRange(r0, 3, add.length, 12).setNumberFormat('0.###');
+//   sh.getRange(r0, 5, add.length, 1).setNumberFormat('@');
+//   sh.getRange(r0, 15, add.length, 1).setNumberFormat('@');
+//   sh.getRange(r0, 1, add.length, STK_H.length).setValues(add);
