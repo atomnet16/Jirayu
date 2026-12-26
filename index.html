@@ -762,6 +762,27 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
   <button class="sbtn" id="aj-save" style="background:#8a5a00" onclick="submitAJ()">✓ บันทึกการบาลานซ์บนรถ</button>
 </div>
 
+<div class="fw" id="fw-nc">
+  <div class="fhdr">
+    <button class="back" onclick="hideForm()">← ត្រឡប់</button>
+    <div class="ftitle">➕ เพิ่มสารเคมีใหม่</div>
+    <span class="badge" style="background:rgba(91,61,191,.15);color:var(--purple)">STOCK</span>
+  </div>
+  <div style="font-size:11px;color:var(--muted);line-height:1.6;margin-bottom:8px">ใช้เมื่อมีสารที่<b>ยังไม่เคยมีในระบบ</b> · ถ้าเป็นสารเดิมที่ซื้อเพิ่ม ให้ใช้ <b>📥 รับเข้าคลัง</b> · บันทึกแล้วเลือกได้ในฟอร์มเบิก ผสม รับ และคืน ทุกเครื่องภายในไม่กี่นาที</div>
+  <div class="grp"><label>ชื่อสาร</label><input type="text" id="nc-name" maxlength="40" autocomplete="off" placeholder="เช่น 20-20-20 TE" oninput="ncCheck()"></div>
+  <div id="nc-warn"></div>
+  <div class="g2">
+    <div class="grp"><label>ประเภท</label><select id="nc-type"><option value="">— เลือก —</option><option>Insecticide</option><option>Herbicide</option><option>Fungicide</option><option>Fertilizer</option><option>Adjuvant</option></select></div>
+    <div class="grp"><label>หน่วย</label><select id="nc-unit"><option value="">— เลือก —</option><option>Kg</option><option>L</option></select></div>
+  </div>
+  <div class="g2">
+    <div class="grp"><label>ปริมาณในคลังตอนนี้</label><input type="number" id="nc-qty" min="0" step=".001" inputmode="decimal" placeholder="0"></div>
+    <div class="grp"><label>อัตราใช้/Ha (เว้นได้)</label><input type="number" id="nc-rate" min="0" step=".001" inputmode="decimal" placeholder="เช่น 0.5"></div>
+  </div>
+  <div class="grp"><label>ผู้เพิ่ม</label><input type="text" id="nc-by" placeholder="ชื่อผู้เพิ่ม"></div>
+  <button class="sbtn" id="nc-save" style="background:var(--purple)" onclick="submitNC()">✓ เพิ่มสารเข้าระบบ</button>
+</div>
+
 <div class="fw" id="fw-stk">
   <div class="fhdr">
     <button class="back" onclick="hideForm()">← ត្រឡប់</button>
@@ -776,6 +797,7 @@ input[type=password]{width:100%;background:rgba(255,255,255,0.65);border:2px sol
     <button type="button" class="stk-b" style="background:var(--teal)" onclick="stkGoReceive()">📥 รับเข้าคลัง</button>
     <button type="button" class="stk-b" style="background:var(--teal)" onclick="document.getElementById('fw-stk').classList.remove('on'); showForm('rt')">↩️ คืนสารจากรถ</button>
     <button type="button" class="stk-b" style="background:#8a5a00" onclick="ajOpen()">⚖️ บาลานซ์บนรถ</button>
+    <button type="button" class="stk-b" style="background:var(--purple)" onclick="ncOpen()">➕ เพิ่มสารใหม่</button>
   </div>
   <input type="text" id="stk-q" placeholder="ค้นหาชื่อสาร..." oninput="stkRender()" style="margin-bottom:6px">
   <label style="font-size:12px;display:flex;align-items:center;gap:6px;margin-bottom:8px"><input type="checkbox" id="stk-all" onchange="stkRender()" style="width:auto"> แสดงสารที่ยังไม่เริ่มนับด้วย</label>
@@ -1702,6 +1724,29 @@ var CHEMS = [
   {n:'MnSO4',u:'Kg',t:'Fertilizer',s:0},
   {n:'20-20-20 TE',u:'Kg',t:'Fertilizer',s:0}
 ];
+// สารที่เพิ่มจากแอป (หน้าสต๊อก ▸ เพิ่มสารใหม่): ทะเบียนอยู่ใน Sheet · แอปรับรายชื่อมากับ getStock แล้วจำไว้ในเครื่อง (ใช้ออฟไลน์ได้)
+var CHEMX_KEY='mf_chems_extra', CHEM_BASE_N=CHEMS.length, CHEM_NAME_RE=/^[A-Za-z0-9\u0E00-\u0E7F][A-Za-z0-9\u0E00-\u0E7F .,+\-\/%()]{1,39}$/;
+function chemMerge(list){   // คืน true ถ้ารายชื่อเปลี่ยน
+  var base={}, seen={}, out=[];
+  CHEMS.slice(0,CHEM_BASE_N).forEach(function(c){ base[c.n]=1; });
+  (Array.isArray(list)?list:[]).forEach(function(c){
+    var n=c&&typeof c.n==='string'?c.n:''; if(!CHEM_NAME_RE.test(n)||base[n]===1||seen[n]===1||(c.u!=='Kg'&&c.u!=='L')) return;
+    seen[n]=1; out.push({n:n,u:c.u,t:/^[A-Za-z ]{1,20}$/.test(c.t||'')?c.t:'Other',s:0});
+  });
+  var key=function(a){ return JSON.stringify(a.map(function(c){ return [c.n,c.u,c.t]; })); };
+  if(key(out)===key(CHEMS.slice(CHEM_BASE_N))) return false;
+  CHEMS.length=CHEM_BASE_N; out.forEach(function(c){ CHEMS.push(c); });
+  try{ localStorage.setItem(CHEMX_KEY, JSON.stringify(out)); }catch(e){}
+  return true;
+}
+/** รายชื่อจาก getStock: เอาเฉพาะสารที่มีคอลัมน์ใน MX-01 แล้ว (mh=1) · server เก่าไม่ส่ง mh → ไม่แตะรายชื่อในเครื่อง */
+function chemFromStock(rows){
+  if(!Array.isArray(rows) || rows.length<20 || rows.filter(function(r){ return r.mh===1; }).length<20) return false;   // อ่านหัวคอลัมน์ไม่ได้ชั่วคราว → ไม่ลบรายชื่อ
+  return chemMerge(rows.filter(function(r){ return r.mh===1; }));
+}
+try{ chemMerge(JSON.parse(localStorage.getItem(CHEMX_KEY)||'[]')); }catch(e){}
+/** ชื่อสารที่เพิ่มจากแอปเท่าที่เครื่องนี้รู้จัก — ติดไปกับใบ (cx) ให้ server รู้ว่าเครื่องนี้เห็นสารตัวไหนในใบแล้ว จะได้ไม่ล้างยอดสารที่เครื่องยังไม่รู้จัก */
+function chemExtraNames(){ return CHEMS.slice(CHEM_BASE_N).map(function(c){ return c.n; }); }
 
 
 // รายชื่อเครื่องพ่น — แก้ที่นี่ที่เดียว ใช้กับ MX-01, LD-01, SR-01 และหน้าบันทึกการพ่นจริง (ตัวเลือกใน HTML เป็นค่าสำรอง และถูกเติมใหม่จากรายการนี้ตอนเปิดแอพ)
@@ -1734,7 +1779,7 @@ var _delRetried = {}; // กัน retry ลบซ้ำรัว ๆ ใน ses
 var curTankIdx = 0;
 var curChemIdx = 0;
 var curChemForm = '';
-var APP_VERSION = 'v14.9.86.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
+var APP_VERSION = 'v14.9.87.p3+lb+cu+stk+fs+cs'; // อัปเดตทุกครั้งที่แก้ไฟล์ — ใช้เช็คว่าเครื่องโหลดตัวใหม่แล้ว
 // timeout ของ JSONP — Apps Script ตอบช้าได้ถึง 20-30 วิตอนชีตกำลัง recalc หรือโดน throttle
 // ค่าเดิม 9 วิ ทำให้ขึ้น 🔴 sync fail ทั้งที่ backend ตอบกลับมาจริง แค่ช้า
 var JSONP_TIMEOUT = 25000;
@@ -2051,6 +2096,7 @@ function handleSave(rec, sheetName, cloudPayload) {
       rec.createdAt = records[idx].createdAt;
       rec.cloudSynced = records[idx].cloudSynced;
       rec.updatedAt = new Date().toISOString();
+      rec.cx = cloudPayload.cx = records[idx].cx || (records[idx].cloudSynced ? [] : chemExtraNames());
       records[idx] = rec;
       cloudPayload.id = editId;
       cloudPayload.action = 'update';
@@ -2320,7 +2366,7 @@ function cloudSync() {
       r.id=r.id||r.ID; r.type='mx';
       r.date=normalizeDate(r.date||r.Date);
       r.updatedAt=r.updatedAt||r.UpdatedAt||'';
-      r.allChems=sanitizeAllChems(safeJ(r.allChems||r.AllChems)||buildChemMap(r,data));
+      r.allChems=sanitizeAllChems(safeJ(r.allChems||r.AllChems)||buildChemMap(r,data)); r.cx=chemExtraNames();
       r.mixer=r.mixer||r.Mixer||'';
       r.plot=(r.plot||r.Plot||'').trim();
       r.sprayer=r.sprayer||r.Sprayer||'';
@@ -2342,7 +2388,7 @@ function cloudSync() {
       r.time=r.time||r.Time||'';
       r.loadedBy=r.loadedBy||r.LoadedBy||'';
       r.truck=r.truck||r.Truck||'';
-      r.allChems=sanitizeAllChems(safeJ(r.allChems||r.AllChems)||buildChemMap(r,data), LD_MAX);
+      r.allChems=sanitizeAllChems(safeJ(r.allChems||r.AllChems)||buildChemMap(r,data), LD_MAX); r.cx=chemExtraNames();
       r.season=r.season||r.Season||currentSeason;
       r.note=r.note||r.Note||'';
       r.createdAt=r.createdAt||r.CreatedAt||'';
@@ -3136,6 +3182,7 @@ function stkLoad(force, cb, quiet){
   cloudJSONP({action:'getStock'}, function(res){
     _stkBusy=false;
     if(res && res.ok && Array.isArray(res.rows)){
+      if(chemFromStock(res.rows)) setTimeout(cloudSync, 500);   // มีสารใหม่ → อ่าน MX/LD อีกรอบให้เห็นคอลัมน์ของสารนั้น
       stkData={at:res.at, rows:res.rows, marks:res.shortMarks||0, adj:res.adj||[], ver:res.ver||'', fetched:Date.now()}; _stkAt=Date.now();
       try{ localStorage.setItem(STK_KEY, JSON.stringify(stkData)); }catch(e){}
     } else if(force && !quiet) toast('⚠️ ดึงสต๊อกไม่สำเร็จ — แสดงข้อมูลล่าสุดในเครื่อง');
@@ -3481,6 +3528,59 @@ function submitAJ(){
     }
     ajRender();
     toast(res&&res.error?'❌ '+res.error:'⚠️ ไม่ได้รับคำตอบจาก Google — กดบันทึกอีกครั้งได้ (ไม่บันทึกซ้ำ)');
+  });
+}
+// ═══ เพิ่มสารเคมีใหม่ (action=addChem) ═══
+// server ลงทะเบียนใน STOCK_INIT + คอลัมน์ MX-01 + แถว STOCK ให้ครบ · rid เดิมส่งซ้ำได้ (ไม่เพิ่มซ้ำ)
+var ncId='', _ncBusy=false;
+function ncOpen(){
+  document.getElementById('fw-stk').classList.remove('on'); showForm('nc');
+  ['nc-name','nc-type','nc-unit','nc-qty','nc-rate','nc-by'].forEach(function(id){ document.getElementById(id).value=''; });
+  ncId=uid('NC'); ncCheck();
+}
+function ncName(){ return document.getElementById('nc-name').value.replace(/\s+/g,' ').trim(); }
+/** ชื่อเดิมที่ชนกัน (ไม่สนตัวพิมพ์ และไม่นับวงเล็บท้ายชื่อ ตามที่ server จับคู่คอลัมน์) */
+function ncClash(name){
+  var norm=function(s){ return String(s).replace(/\s*\([A-Za-z]+\)\s*$/,'').replace(/\s+/g,' ').trim().toLowerCase(); }, k=norm(name);
+  var all=CHEMS.map(function(c){ return c.n; }).concat(stkData?stkData.rows.map(function(r){ return r.n; }):[]);
+  return all.filter(function(n){ return norm(n)===k || norm(chemLabel(n))===k; })[0]||'';
+}
+function ncCheck(){
+  var n=ncName(), w=document.getElementById('nc-warn'), h='';
+  if(n.length>=3){
+    var c=ncClash(n), k=n.toLowerCase();
+    var near=c?[]:CHEMS.filter(function(x){ var a=chemLabel(x.n).toLowerCase(); return a.indexOf(k)>=0||k.indexOf(a)>=0; }).slice(0,4);
+    if(c) h='<b style="color:var(--danger)">❌ มีสาร "'+stkEsc(chemLabel(c))+'" อยู่แล้ว</b> · ถ้าซื้อเพิ่ม ให้ใช้ 📥 รับเข้าคลัง';
+    else if(near.length) h='⚠️ ชื่อใกล้เคียงที่มีแล้ว: <b>'+near.map(function(x){ return stkEsc(chemLabel(x.n)); }).join(', ')+'</b>';
+  }
+  w.innerHTML=h?'<div class="card" style="font-size:12px;line-height:1.6;margin-bottom:10px">'+h+'</div>':'';
+  var b=document.getElementById('nc-save'); b.disabled=_ncBusy; b.style.opacity=_ncBusy?'.5':'1'; b.textContent=_ncBusy?'⏳ กำลังเพิ่ม… (ประมาณ 10–20 วินาที)':'✓ เพิ่มสารเข้าระบบ';
+}
+function submitNC(){
+  if(_ncBusy) return;
+  var v=function(id){ return document.getElementById(id).value.trim(); }, name=ncName(), type=v('nc-type'), unit=v('nc-unit'), qty=parseFloat(v('nc-qty')), rate=v('nc-rate'), by=v('nc-by');
+  if(!CHEM_NAME_RE.test(name)||/^[\d.,]+$/.test(name)){ toast('❌ ชื่อสาร 2–40 ตัว ใช้ตัวอักษร ตัวเลข และ . , + - / % ( ) เท่านั้น'); return; }
+  if(/\((kg|l|g|ml|cc)\)$/i.test(name)){ toast('❌ ไม่ต้องใส่หน่วยในชื่อสาร'); return; }
+  var c=ncClash(name); if(c){ toast('❌ มีสาร '+chemLabel(c)+' อยู่แล้ว'); return; }
+  if(!type){ toast('❌ เลือกประเภท'); return; }
+  if(!unit){ toast('❌ เลือกหน่วย'); return; }
+  if(isNaN(qty)||qty<0||qty>100000){ toast('❌ ใส่ปริมาณในคลัง (ไม่มีของ ใส่ 0)'); return; }
+  if(rate!==''&&!(parseFloat(rate)>0&&parseFloat(rate)<=1000)){ toast('❌ อัตราใช้/Ha ต้องมากกว่า 0 หรือเว้นว่าง'); return; }
+  if(!by){ toast('❌ ใส่ชื่อผู้เพิ่ม'); return; }
+  if(!navigator.onLine || !USE_CLOUD){ toast('📵 ต้องต่อเน็ตเพื่อเพิ่มสาร (ข้อมูลในฟอร์มยังอยู่)'); return; }
+  var pin=window.prompt('Admin PIN (เพิ่มสารใหม่):',''); if(pin===null) return;
+  if(pin!==ADMIN_PIN){ toast('❌ Wrong PIN'); return; }
+  if(!window.confirm('ยืนยันเพิ่มสารใหม่\n\nชื่อ: '+name+'\nประเภท: '+type+'\nในคลัง: '+stkFmt(qty)+' '+unit+'\nอัตราใช้/Ha: '+(rate?stkFmt(rate)+' '+unit:'ยังไม่ใส่')+'\n\nตรวจตัวสะกดให้ถูก เพราะแก้ชื่อในแอปภายหลังไม่ได้')) return;
+  _ncBusy=true; ncCheck();
+  cloudJSONP({action:'addChem', rec:{rid:ncId,name:name,unit:unit,type:type,qty:qty,rate:rate===''?'':parseFloat(rate),by:by}}, function(res){
+    _ncBusy=false; ncCheck();
+    if(res && res.ok && res.name){
+      chemMerge(CHEMS.slice(CHEM_BASE_N).concat([{n:res.name,u:res.unit,t:res.type}]));
+      toast('✅ เพิ่ม '+res.name+' แล้ว'+(res.warn&&res.warn.length?' · แท็บ '+res.warn.join(', ')+' ต้องเพิ่มเอง':''));
+      if(document.getElementById('fw-nc').classList.contains('on')){ hideForm(); stkOpen(); } else stkLoad(true,null,true);
+      return;
+    }
+    toast(res&&res.error?'❌ '+(/^(Unknown|Invalid) /i.test(res.error)?'ระบบหลังบ้านยังไม่รองรับ':res.error):'⚠️ ไม่ได้รับคำตอบจาก Google — กดบันทึกอีกครั้งได้ (ไม่เพิ่มซ้ำ)');
   });
 }
 function ajHistHtml(){
